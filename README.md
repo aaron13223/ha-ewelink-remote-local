@@ -91,6 +91,8 @@ python tools/lint_automations.py /path/to/automations.yaml
 - [docs/architecture.md](docs/architecture.md) – how the integration is put together
 - [docs/protocol.md](docs/protocol.md) – the R5 advertisement format and how it was reverse-engineered
 - [docs/development.md](docs/development.md) – running tests and the debugging tools
+- [CONTRIBUTING.md](CONTRIBUTING.md) – code style, commits, versioning and releases
+- [CHANGELOG.md](CHANGELOG.md) – release history
 
 ## Disclaimer
 
