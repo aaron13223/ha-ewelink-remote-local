@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
 ### Changed
 - Code style is now enforced with ruff (lint + format) and mypy (strict) in CI and pre-commit.
 - Docstrings follow Google style throughout; comments describe current behavior only.
@@ -24,5 +26,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Diagnostics and repair issues.
 - Debugging tools (`tools/`) and documentation (`docs/`).
 
-[Unreleased]: https://github.com/aaron13223/ha-ewelink-remote-local/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aaron13223/ha-ewelink-remote-local/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/aaron13223/ha-ewelink-remote-local/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aaron13223/ha-ewelink-remote-local/releases/tag/v0.1.0
