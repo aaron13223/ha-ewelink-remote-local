@@ -1,0 +1,136 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth": {
+        "title": "Discovered eWeLink remote",
+        "description": "A supported eWeLink remote ({name}) was discovered."
+      },
+      "integration_discovery": {
+        "title": "Discovered eWeLink remote",
+        "description": "A supported eWeLink remote ({name}) was discovered."
+      },
+      "confirm": {
+        "title": "Name your remote",
+        "description": "Confirm the eWeLink remote {remote_id} ({model}) and give it a name.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "user": {
+        "title": "Pair an eWeLink remote",
+        "description": "Press any button on the eWeLink remote you want to pair."
+      },
+      "pair_name": {
+        "title": "Name your remote",
+        "description": "Give the paired eWeLink remote {remote_id} ({model}) a name.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "reconfigure": {
+        "title": "Rename remote",
+        "description": "Choose a new name for {name}.",
+        "data": {
+          "name": "Name"
+        }
+      }
+    },
+    "progress": {
+      "press_button": "Press any button on the remote to pair it. Waiting up to 60 seconds for a button press."
+    },
+    "abort": {
+      "already_configured": "This remote is already configured.",
+      "already_in_progress": "Configuration of this remote is already in progress.",
+      "not_supported": "This device is not a supported eWeLink remote.",
+      "no_press": "No button press was received from the remote. Make sure the remote is in range and press any button to try again.",
+      "reconfigure_successful": "The remote was renamed successfully."
+    }
+  },
+  "entity": {
+    "event": {
+      "top_left": {
+        "name": "Top left",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      },
+      "top_center": {
+        "name": "Top center",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      },
+      "top_right": {
+        "name": "Top right",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      },
+      "bottom_left": {
+        "name": "Bottom left",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      },
+      "bottom_center": {
+        "name": "Bottom center",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      },
+      "bottom_right": {
+        "name": "Bottom right",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single_press": "Single press",
+              "double_press": "Double press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "raw_advertisement_unavailable": {
+      "title": "eWeLink remote advertisements lack raw data",
+      "description": "Home Assistant received an advertisement from an eWeLink remote but did not provide the raw advertisement bytes. This usually happens when the Bluetooth adapter does not support raw advertisements and falls back to BlueZ, or when the advertisement came through a path that strips raw data.\n\nWithout the raw bytes, button presses from the remote cannot be decoded and its events will not fire. Check your Bluetooth adapter or proxy setup so that raw advertisements are available."
+    },
+    "hci_monitor_unavailable": {
+      "title": "eWeLink remote HCI monitor unavailable",
+      "description": "The integration could not open the read-only Bluetooth HCI monitor socket. This typically means Home Assistant does not have permission to access the Bluetooth monitor interface (root or CAP_NET_ADMIN on Linux is needed), or the platform does not support HCI sockets.\n\nButton presses are still handled through Home Assistant's Bluetooth callback, but some presses may be delayed or dropped. Granting access to the HCI monitor socket restores fast, lossless input."
+    }
+  }
+}

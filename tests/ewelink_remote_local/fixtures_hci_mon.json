@@ -1,0 +1,87 @@
+[
+  {
+    "name": "hci_idle_first_single_count200_b1_single",
+    "source": "hci_mon",
+    "raw_hex": "0201021b05ffffee1bc878f64a47909b5aca3ccc414e78ff1e66446ab838e7",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 2,
+      "count": 200,
+      "remote_id": "70369702",
+      "cmd": 37,
+      "button": 1,
+      "action": 0,
+      "seq": "000000",
+      "rand": 102
+    }
+  },
+  {
+    "name": "hci_single_after_30s_count201_b1_single",
+    "source": "hci_mon",
+    "raw_hex": "0201021b05ffffee1bc878f64a47909a5aca3cccd5daec6b8af2d0fd2c370a",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 2,
+      "count": 201,
+      "remote_id": "70369702",
+      "cmd": 37,
+      "button": 1,
+      "action": 0,
+      "seq": "000000",
+      "rand": 242
+    }
+  },
+  {
+    "name": "hci_deliberate_double_count195_b6_double",
+    "source": "hci_mon",
+    "raw_hex": "0201021b05ffffee1bc878f64a4790905aca3ccc3a350685651d3f16c39ceb",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 2,
+      "count": 195,
+      "remote_id": "70369702",
+      "cmd": 37,
+      "button": 6,
+      "action": 1,
+      "seq": "000000",
+      "rand": 29
+    }
+  },
+  {
+    "name": "hci_long_hold_count175_b1_long",
+    "source": "hci_mon",
+    "raw_hex": "0201021b05ffffee1bc878f64a4790fc5aca3ccc9897a124c7bf9da761ed3f",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 2,
+      "count": 175,
+      "remote_id": "70369702",
+      "cmd": 37,
+      "button": 1,
+      "action": 2,
+      "seq": "000000",
+      "rand": 191
+    }
+  },
+  {
+    "name": "hci_single_btn4_count235_b4_single",
+    "source": "hci_mon",
+    "raw_hex": "0201021b05ffffee1bc878f64a4790b85aca3cccdbd4e16584fcdec222d26e",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 2,
+      "count": 235,
+      "remote_id": "70369702",
+      "cmd": 37,
+      "button": 4,
+      "action": 0,
+      "seq": "000000",
+      "rand": 252
+    }
+  }
+]

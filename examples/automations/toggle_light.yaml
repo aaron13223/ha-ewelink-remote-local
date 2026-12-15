@@ -1,0 +1,25 @@
+# Top-left button: single press toggles a light, long press turns it off.
+# Replace the entity IDs with your own (Settings → Devices & services → your remote).
+id: r5_toggle_light
+alias: 'R5: Toggle light (Top left)'
+triggers:
+- trigger: event.received
+  target:
+    entity_id: event.r5_living_room_top_left
+  options:
+    event_type:
+    - single_press
+    - long_press
+actions:
+- if:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'single_press' }}"
+  then:
+  - action: light.toggle
+    target:
+      entity_id: light.living_room
+  else:
+  - action: light.turn_off
+    target:
+      entity_id: light.living_room
+mode: queued

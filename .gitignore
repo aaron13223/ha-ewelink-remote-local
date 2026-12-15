@@ -1,0 +1,32 @@
+# --- Personal / site-specific (never commit) ---
+# Credentials for your own HA / hypervisor
+.env
+.env.*
+!.env.example
+# Personal notes, captures, backups, your own automations and plans
+local/
+*.jsonl
+*.tgz
+secrets.yaml
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# --- Tool caches ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store

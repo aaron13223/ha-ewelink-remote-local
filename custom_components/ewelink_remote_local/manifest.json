@@ -1,0 +1,23 @@
+{
+  "domain": "ewelink_remote_local",
+  "name": "eWeLink BLE Remote (local)",
+  "bluetooth": [
+    {
+      "connectable": false,
+      "service_uuid": "1beeffff-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "codeowners": [
+    "@aaron13223"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth"
+  ],
+  "documentation": "https://github.com/aaron13223/ha-ewelink-remote-local",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/aaron13223/ha-ewelink-remote-local/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

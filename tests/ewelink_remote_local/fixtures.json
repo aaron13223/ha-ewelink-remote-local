@@ -1,0 +1,892 @@
+[
+  {
+    "name": "button_1_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793445aca3ccc614a59de3e4775de990000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 23,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 1,
+      "action": 0,
+      "seq": "010010",
+      "rand": 71
+    }
+  },
+  {
+    "name": "button_1_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934b5aca3ccc6c4754d2334b79d3940000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 24,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 1,
+      "action": 1,
+      "seq": "010111",
+      "rand": 74
+    }
+  },
+  {
+    "name": "button_1_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934a5aca3ccc6b4053d6344f7dd4930000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 25,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 1,
+      "action": 2,
+      "seq": "010212",
+      "rand": 77
+    }
+  },
+  {
+    "name": "button_2_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793495aca3ccc684351d7344e4cd7900000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 26,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 2,
+      "action": 0,
+      "seq": "020020",
+      "rand": 78
+    }
+  },
+  {
+    "name": "button_2_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793485aca3ccc775c4ec92b5052c88f0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 27,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 2,
+      "action": 1,
+      "seq": "020121",
+      "rand": 81
+    }
+  },
+  {
+    "name": "button_2_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934f5aca3ccc72594bcf2e5654cd8a0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 28,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 2,
+      "action": 2,
+      "seq": "020222",
+      "rand": 84
+    }
+  },
+  {
+    "name": "button_3_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934e5aca3ccc735849cc2e5547cc8b0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 29,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 0,
+      "seq": "030030",
+      "rand": 85
+    }
+  },
+  {
+    "name": "button_3_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934d5aca3ccc7e5544c023594bc1860000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 30,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "030131",
+      "rand": 88
+    }
+  },
+  {
+    "name": "button_3_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47934c5aca3ccc7d5647c020594bc2850000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 31,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 2,
+      "seq": "030232",
+      "rand": 91
+    }
+  },
+  {
+    "name": "button_4_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793735aca3ccc7a5141c5205c3ec5820000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 32,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 4,
+      "action": 0,
+      "seq": "040040",
+      "rand": 92
+    }
+  },
+  {
+    "name": "button_4_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793725aca3ccc795242c7235e3cc6810000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 33,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 4,
+      "action": 1,
+      "seq": "040141",
+      "rand": 95
+    }
+  },
+  {
+    "name": "button_4_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793715aca3ccc446f7ff91e6002fbbc0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 34,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 4,
+      "action": 2,
+      "seq": "040242",
+      "rand": 98
+    }
+  },
+  {
+    "name": "button_5_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793705aca3ccc456e79fa1e6311fabd0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 35,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 5,
+      "action": 0,
+      "seq": "050050",
+      "rand": 99
+    }
+  },
+  {
+    "name": "button_5_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793775aca3ccc406b7cfe1b6715ffb80000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 36,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 5,
+      "action": 1,
+      "seq": "050151",
+      "rand": 102
+    }
+  },
+  {
+    "name": "button_5_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793765aca3ccc4f6473f2146b19f0b70000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 37,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 5,
+      "action": 2,
+      "seq": "050252",
+      "rand": 105
+    }
+  },
+  {
+    "name": "button_6_single",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793755aca3ccc4c6771f3146a28f3b40000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 38,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 6,
+      "action": 0,
+      "seq": "060060",
+      "rand": 106
+    }
+  },
+  {
+    "name": "button_6_double",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793745aca3ccc4b6076f5136c2ef4b30000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 39,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 6,
+      "action": 1,
+      "seq": "060161",
+      "rand": 109
+    }
+  },
+  {
+    "name": "button_6_long",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47937b5aca3ccc567d6beb0e7230e9ae0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 40,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 6,
+      "action": 2,
+      "seq": "060262",
+      "rand": 112
+    }
+  },
+  {
+    "name": "first_press_count_1",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc371c0f8869113388cf0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 1,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 1,
+      "action": 0,
+      "seq": "000000",
+      "rand": 17
+    }
+  },
+  {
+    "name": "dup_burst_copy_01",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc361d0c88c3dddd89ce010b",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 16
+    }
+  },
+  {
+    "name": "dup_burst_copy_02",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc3b100185ced0d084c30230",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 29
+    }
+  },
+  {
+    "name": "dup_burst_copy_03",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc0c2736b2f9e7e7b3f40355",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 42
+    }
+  },
+  {
+    "name": "dup_burst_copy_04",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc113a2bafe4fafaaee9047a",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 55
+    }
+  },
+  {
+    "name": "dup_burst_copy_05",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc624958dc978989dd9a059f",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 68
+    }
+  },
+  {
+    "name": "dup_burst_copy_06",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc775c4dc9829c9cc88f06c4",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 81
+    }
+  },
+  {
+    "name": "dup_burst_copy_07",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc785342c68d9393c78007e9",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 94
+    }
+  },
+  {
+    "name": "dup_burst_copy_08",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc4d6677f3b8a6a6f2b5080e",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 107
+    }
+  },
+  {
+    "name": "dup_burst_copy_09",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc5e7564e0abb5b5e1a60933",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 120
+    }
+  },
+  {
+    "name": "dup_burst_copy_10",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccca388991d5648481c5b0a58",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 133
+    }
+  },
+  {
+    "name": "dup_burst_copy_11",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3cccb49f8e0a415f5f0b4c0b7d",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 146
+    }
+  },
+  {
+    "name": "dup_burst_copy_12",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3cccb99283074c525206410ca2",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 159
+    }
+  },
+  {
+    "name": "dup_burst_copy_13",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc8aa1b0347f616135720dc7",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 172
+    }
+  },
+  {
+    "name": "dup_burst_copy_14",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccc9fb4a5216a747420670eec",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 185
+    }
+  },
+  {
+    "name": "dup_burst_copy_15",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccce0cbda5e150b0b5f180f11",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 198
+    }
+  },
+  {
+    "name": "dup_burst_copy_16",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3cccf5decf4b001e1e4a0d1036",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 211
+    }
+  },
+  {
+    "name": "dup_burst_copy_17",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3cccc6edfc78332d2d793e115b",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 224
+    }
+  },
+  {
+    "name": "dup_burst_copy_18",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793795aca3ccccbe0f1753e202074331280",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 42,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 3,
+      "action": 1,
+      "seq": "abcdef",
+      "rand": 237
+    }
+  },
+  {
+    "name": "malformed_type_146",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64ad393545aca3ccc153e2caa590747aaed0000",
+    "expected": null
+  },
+  {
+    "name": "non_r5_model_type_0",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4193525aca3ccc341f0c8b6a12308bcc0000",
+    "expected": null
+  },
+  {
+    "name": "short_empty",
+    "source": "synthetic",
+    "raw_hex": "",
+    "expected": null
+  },
+  {
+    "name": "short_1_byte",
+    "source": "synthetic",
+    "raw_hex": "02",
+    "expected": null
+  },
+  {
+    "name": "short_header_only_13",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a",
+    "expected": null
+  },
+  {
+    "name": "short_28_bytes_truncated",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47935f5aca3ccc517a6aec057c59ee",
+    "expected": null
+  },
+  {
+    "name": "min_length_29_no_tail",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47935f5aca3ccc517a6aec057c59eea9",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 12,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 4,
+      "action": 2,
+      "seq": "0a0b0c",
+      "rand": 119
+    }
+  },
+  {
+    "name": "non_r5_ibeacon_advert",
+    "source": "synthetic",
+    "raw_hex": "0201061aff4c000215e2c56db5dffb48d2b060d0f5a71096e00000000000c5",
+    "expected": null
+  },
+  {
+    "name": "non_r5_generic_advert",
+    "source": "synthetic",
+    "raw_hex": "02010603e0ff",
+    "expected": null
+  },
+  {
+    "name": "non_r5_ascii_advert",
+    "source": "synthetic",
+    "raw_hex": "02010609094d794465766963652d3132333435363738393031323334353637",
+    "expected": null
+  },
+  {
+    "name": "wrong_header_byte3_not_1b",
+    "source": "synthetic",
+    "raw_hex": "0201021a05ffffee1bc878f64a47935a5aca3ccc517a6aec0f7755eea90000",
+    "expected": null
+  },
+  {
+    "name": "wrong_header_comp_id_not_ffff",
+    "source": "synthetic",
+    "raw_hex": "0201021b05feffee1bc878f64a47935a5aca3ccc517a6aec0f7755eea90000",
+    "expected": null
+  },
+  {
+    "name": "wrong_header_comp_id_hi_not_ff",
+    "source": "synthetic",
+    "raw_hex": "0201021b05fffeee1bc878f64a47935a5aca3ccc517a6aec0f7755eea90000",
+    "expected": null
+  },
+  {
+    "name": "wrong_header_fixed_byte7_bad",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffff111bc878f64a47935a5aca3ccc517a6aec0f7755eea90000",
+    "expected": null
+  },
+  {
+    "name": "wrong_header_fixed_byte12_bad",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f6b547935a5aca3ccc517a6aec0f7755eea90000",
+    "expected": null
+  },
+  {
+    "name": "fast_press_count_10",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793595aca3ccc072c3bb8592103b8ff0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 10,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 5,
+      "action": 0,
+      "seq": "000000",
+      "rand": 33
+    }
+  },
+  {
+    "name": "fast_press_count_11",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793585aca3ccc042f38bb5a2200bbfc0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 11,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 5,
+      "action": 0,
+      "seq": "000000",
+      "rand": 34
+    }
+  },
+  {
+    "name": "counter_255",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793ac5aca3ccc173c2aa8493113a8ef0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 255,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 6,
+      "action": 0,
+      "seq": "000000",
+      "rand": 49
+    }
+  },
+  {
+    "name": "counter_wrap_0",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793535aca3ccc143f29ab4a3210abec0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 0,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 6,
+      "action": 0,
+      "seq": "000000",
+      "rand": 50
+    }
+  },
+  {
+    "name": "counter_before_reset_50",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793615aca3ccc674c5ed9394163d89f0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 50,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 2,
+      "action": 1,
+      "seq": "000000",
+      "rand": 65
+    }
+  },
+  {
+    "name": "counter_reset_to_1",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc644f5dda3a4260db9c0000",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 1,
+      "count": 1,
+      "remote_id": "70369702",
+      "cmd": 0,
+      "button": 2,
+      "action": 1,
+      "seq": "000000",
+      "rand": 66
+    }
+  },
+  {
+    "name": "invalid_button_0",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc775cb0c8295173c88f0000",
+    "expected": null
+  },
+  {
+    "name": "invalid_button_7",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc745f4acb2a5270cb8c0000",
+    "expected": null
+  },
+  {
+    "name": "invalid_action_3",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc476c7ffb196143f8bf0000",
+    "expected": null
+  },
+  {
+    "name": "invalid_action_255",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a4793525aca3ccc446f7c041a6240fbbc0000",
+    "expected": null
+  },
+  {
+    "name": "valid_other_remote_and_fields",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a479137f45115218382be3e7c17443c7bdead",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 3,
+      "count": 100,
+      "remote_id": "deadbeef",
+      "cmd": 42,
+      "button": 6,
+      "action": 2,
+      "seq": "a1b2c3",
+      "rand": 165
+    }
+  },
+  {
+    "name": "valid_zero_rand_and_cmd_ff",
+    "source": "synthetic",
+    "raw_hex": "0201021b05ffffee1bc878f64a47921e2afda9cd26f21f9887ffdd99deffff",
+    "expected": {
+      "model_type": 6,
+      "model": "R5",
+      "version": 0,
+      "count": 77,
+      "remote_id": "00010203",
+      "cmd": 255,
+      "button": 2,
+      "action": 1,
+      "seq": "ffffff",
+      "rand": 0
+    }
+  }
+]
