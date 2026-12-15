@@ -5,23 +5,25 @@ derived from ``tests/ewelink_remote_local/packets.py::make_r5_raw`` or from
 ``fixtures.json`` entries whose ``source`` is ``"synthetic"``. Real captures
 from ``tools/hci_mon.py`` (source="hci_mon") will be added later.
 """
+
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Generator
+import contextlib
 import json
 import logging
 import os
+from pathlib import Path
 import socket
 import struct
-from collections.abc import Generator
-from pathlib import Path
 from typing import Any
 
-import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+import pytest
 
+from custom_components.ewelink_remote_local import hci_monitor as hci_monitor_module
 from custom_components.ewelink_remote_local.const import (
     DOMAIN,
     EVENT_DOUBLE,
@@ -31,7 +33,6 @@ from custom_components.ewelink_remote_local.const import (
 from custom_components.ewelink_remote_local.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.ewelink_remote_local import hci_monitor as hci_monitor_module
 from custom_components.ewelink_remote_local.hci_monitor import (
     ISSUE_HCI_MONITOR_UNAVAILABLE,
     AdvReport,
@@ -138,9 +139,7 @@ def test_parse_legacy_adv_report_from_synthetic_fixture() -> None:
     assert fixture["source"] == "synthetic"
     raw = bytes.fromhex(fixture["raw_hex"])
 
-    packet = _legacy_packet(
-        _legacy_report(raw, rssi=-61, event_type=0, addr_type=0)
-    )
+    packet = _legacy_packet(_legacy_report(raw, rssi=-61, event_type=0, addr_type=0))
     reports = parse_monitor_packet(packet, timestamp=123.5)
 
     assert reports == [
@@ -161,9 +160,7 @@ def test_parse_legacy_multiple_reports_and_filter_addresses() -> None:
     raw_other = b"\x02\x01\x06"
     packet = _legacy_packet(
         _legacy_report(raw_r5, rssi=-70),
-        _legacy_report(
-            raw_other, address=OTHER_ADDRESS, rssi=-80, event_type=3
-        ),
+        _legacy_report(raw_other, address=OTHER_ADDRESS, rssi=-80, event_type=3),
     )
 
     reports = parse_monitor_packet(packet, timestamp=42.0)
@@ -181,9 +178,7 @@ def test_parse_legacy_multiple_reports_and_filter_addresses() -> None:
 def test_parse_extended_adv_report() -> None:
     """Parse an LE Extended Advertising Report (subevent 0x0D)."""
     raw = make_r5_raw(remote_id=REMOTE_ID, button=3, action=1, count=11)
-    packet = _extended_packet(
-        _extended_report(raw, rssi=-55, event_type=0x0013)
-    )
+    packet = _extended_packet(_extended_report(raw, rssi=-55, event_type=0x0013))
 
     reports = parse_monitor_packet(packet, timestamp=7.25)
     assert reports == [
@@ -275,14 +270,10 @@ async def test_hci_socket_failure_creates_issue_and_callback_still_works(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    issue = ir.async_get(hass).async_get_issue(
-        DOMAIN, ISSUE_HCI_MONITOR_UNAVAILABLE
-    )
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_HCI_MONITOR_UNAVAILABLE)
     assert issue is not None
     assert issue.translation_key == ISSUE_HCI_MONITOR_UNAVAILABLE
-    assert (
-        caplog.text.count("Bluetooth HCI monitor unavailable") == 1
-    ), caplog.text
+    assert caplog.text.count("Bluetooth HCI monitor unavailable") == 1, caplog.text
 
     entity_id = er.async_get(hass).async_get_entity_id(
         "event", DOMAIN, f"{REMOTE_ID}_button_1"
@@ -310,15 +301,13 @@ async def test_hci_socket_failure_creates_issue_and_callback_still_works(
 @pytest.fixture
 def hci_pipe(
     monkeypatch,
-) -> Generator[int, None, None]:
+) -> Generator[int]:
     """Patch HciMonitor to read from a pipe and yield the write fd."""
     read_fd, write_fd = os.pipe()
     monkeypatch.setattr(HciMonitor, "_open_monitor_socket", lambda self: read_fd)
     yield write_fd
-    try:
+    with contextlib.suppress(OSError):  # fd may already be closed on cleanup
         os.close(write_fd)
-    except OSError:
-        pass
 
 
 async def test_same_press_from_hci_and_callback_yields_one_event(
@@ -495,6 +484,7 @@ async def test_unload_stops_hci_monitor(
 # Classic BPF kernel filter
 # ---------------------------------------------------------------------------
 
+
 def _command_packet(
     opcode: int = 0x200B,
     prm: bytes = bytes([0x00]) + struct.pack("<HHBB", 0x0060, 0x0030, 1, 0),
@@ -519,7 +509,7 @@ def _run_filtered(
         while True:
             try:
                 received.append(recv_sock.recv(65536))
-            except socket.timeout:
+            except TimeoutError:
                 break
         return received
     finally:
@@ -614,8 +604,7 @@ def test_kernel_filter_supports_multiple_addresses_and_rejects_high_byte() -> No
     addresses = [f"00:00:00:00:00:{i:02X}" for i in range(8)]
     raw = b"\x02\x01\x06"
     packets = [
-        _legacy_packet(_legacy_report(raw, address=address))
-        for address in addresses
+        _legacy_packet(_legacy_report(raw, address=address)) for address in addresses
     ]
     program = build_adv_filter(addresses, include_commands=False)
     assert _run_filtered(program, packets) == packets
@@ -625,9 +614,12 @@ def test_kernel_filter_supports_multiple_addresses_and_rejects_high_byte() -> No
         struct.pack("<HHH", 0x0103, 0, len(_legacy_packet(_legacy_report(raw))[6:]))
         + _legacy_packet(_legacy_report(raw))[6:]
     )
-    assert _run_filtered(
-        build_adv_filter([R5_ADDRESS], include_commands=False), [fake_event]
-    ) == []
+    assert (
+        _run_filtered(
+            build_adv_filter([R5_ADDRESS], include_commands=False), [fake_event]
+        )
+        == []
+    )
 
 
 async def test_hci_monitor_attaches_kernel_filter_on_socket(
@@ -678,10 +670,8 @@ async def test_hci_monitor_attaches_kernel_filter_on_socket(
         assert fired[0][1].get("count") == 30
     finally:
         send_sock.close()
-        try:
+        with contextlib.suppress(Exception):  # teardown best effort
             await hass.config_entries.async_unload(entry.entry_id)
-        except Exception:  # noqa: BLE001 - teardown best effort
-            pass
 
 
 async def test_hci_filter_attach_failure_logs_debug_and_continues(

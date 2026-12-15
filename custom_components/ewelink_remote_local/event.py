@@ -1,4 +1,5 @@
 """Event entities for eWeLink BLE remotes."""
+
 from __future__ import annotations
 
 from homeassistant.components.event import EventDeviceClass, EventEntity
@@ -14,6 +15,7 @@ from .const import (
     BUTTON_KEYS,
     CONF_MODEL,
     CONF_REMOTE_ID,
+    DEFAULT_MODEL,
     DOMAIN,
     EVENT_TYPES,
     MANUFACTURER,
@@ -37,7 +39,14 @@ class R5ButtonEvent(EventEntity):
         model: str,
         button: int,
     ) -> None:
-        """Initialise the button event entity."""
+        """Initialize the button event entity.
+
+        Args:
+            entry: Config entry that owns the remote.
+            remote_id: Remote ID as 8 lowercase hex characters.
+            model: Model name reported by advertisements.
+            button: Button number, 1 (top left) to 6 (bottom right).
+        """
         self._remote_id = remote_id
         self._button = button
         self._attr_unique_id = f"{remote_id}_button_{button}"
@@ -79,7 +88,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up the six button event entities for a remote entry."""
     remote_id: str = entry.data[CONF_REMOTE_ID]
-    model: str = entry.data.get(CONF_MODEL, "R5")
+    model: str = entry.data.get(CONF_MODEL, DEFAULT_MODEL)
     async_add_entities(
         R5ButtonEvent(entry, remote_id, model, button)
         for button in range(1, BUTTON_COUNT + 1)

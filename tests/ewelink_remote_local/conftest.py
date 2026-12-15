@@ -1,7 +1,7 @@
 """Shared fixtures for ewelink_remote_local tests."""
+
 from __future__ import annotations
 
-from collections.abc import Generator
 from typing import Any
 
 import pytest
@@ -57,7 +57,7 @@ def bluetooth_enabled(
     ``enable_bluetooth`` (from pytest_homeassistant_custom_component) sets up the
     bluetooth config entry; the scanner and adapter fixtures keep it offline.
     """
-    return None
+    return
 
 
 @pytest.fixture

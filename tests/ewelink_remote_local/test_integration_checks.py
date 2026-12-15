@@ -1,4 +1,9 @@
-"""Orchestrator (Step 2) cross-workstream checks."""
+"""Cross-cutting integration checks for setup, entities, strings, and shutdown.
+
+Covers repair issues, translated entity IDs and names, clean shutdown
+subscription cleanup, string/translation parity, and manifest ordering.
+"""
+
 from __future__ import annotations
 
 import json
@@ -79,8 +84,13 @@ def test_strings_cover_contract_keys() -> None:
         assert ev["name"]
         assert set(ev["state_attributes"]["event_type"]["state"]) == set(EVENT_TYPES)
     assert ISSUE_RAW_UNAVAILABLE in strings["issues"]
-    for reason in ("already_configured", "already_in_progress", "not_supported",
-                   "no_press", "reconfigure_successful"):
+    for reason in (
+        "already_configured",
+        "already_in_progress",
+        "not_supported",
+        "no_press",
+        "reconfigure_successful",
+    ):
         assert reason in strings["config"]["abort"]
 
 

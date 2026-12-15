@@ -17,16 +17,20 @@ their kernel receive times instead of being skewed by user-space read time.
 If the kernel omits the cmsg, the local receive time is used and ts_src is
 "recv". Otherwise ts_src is "kernel".
 """
+
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import ctypes
 import json
 import os
+from pathlib import Path
 import select
 import struct
 import sys
 import time
+from typing import Any
 
 AF_BLUETOOTH, BTPROTO_HCI, HCI_CHANNEL_MONITOR, HCI_DEV_NONE = 31, 1, 2, 0xFFFF
 SOL_SOCKET, SO_TIMESTAMP = 1, 29
@@ -59,12 +63,12 @@ def decode_command(
     prm: bytes,
     ts: float | None = None,
     ts_src: str | None = None,
-) -> dict | None:
+) -> dict[str, Any] | None:
     """Decode one of the four LE scan commands; return None for other opcodes."""
     name = CMD_NAMES.get(opcode)
     if name is None:
         return None
-    rec: dict = {
+    rec: dict[str, Any] = {
         "type": "cmd",
         "opcode": f"0x{opcode:04x}",
         "name": name,
@@ -77,8 +81,8 @@ def decode_command(
     try:
         if opcode == 0x200B:  # LE_Set_Scan_Parameters
             if len(prm) >= 7:
-                scan_type, interval, window, own_addr_type, filter_policy = struct.unpack_from(
-                    "<BHHBB", prm
+                scan_type, interval, window, own_addr_type, filter_policy = (
+                    struct.unpack_from("<BHHBB", prm)
                 )
                 rec.update(
                     {
@@ -123,17 +127,16 @@ def decode_command(
                         "phys": phys,
                     }
                 )
-        elif opcode == 0x2042:  # LE_Set_Extended_Scan_Enable
-            if len(prm) >= 6:
-                enable, filter_dup, duration, period = struct.unpack_from("<BBHH", prm)
-                rec.update(
-                    {
-                        "enable": enable,
-                        "filter_dup": filter_dup,
-                        "duration": duration,
-                        "period": period,
-                    }
-                )
+        elif opcode == 0x2042 and len(prm) >= 6:  # LE_Set_Extended_Scan_Enable
+            enable, filter_dup, duration, period = struct.unpack_from("<BBHH", prm)
+            rec.update(
+                {
+                    "enable": enable,
+                    "filter_dup": filter_dup,
+                    "duration": duration,
+                    "period": period,
+                }
+            )
     except (struct.error, IndexError):
         pass
     return rec
@@ -141,9 +144,9 @@ def decode_command(
 
 def parse_legacy_adv(
     q: bytes, ts: float | None = None, ts_src: str | None = None
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Parse the payload of LE Advertising Report subevent 0x02 (q starts with num_reports)."""
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     if len(q) < 1:
         return out
     n = q[0]
@@ -158,7 +161,7 @@ def parse_legacy_adv(
             break
         data = q[o + 9 : o + 9 + dl]
         rssi = struct.unpack_from("<b", q, o + 9 + dl)[0]
-        rec: dict = {
+        rec: dict[str, Any] = {
             "type": "adv",
             "kind": "legacy",
             "event_type": evt,
@@ -179,9 +182,9 @@ def parse_legacy_adv(
 
 def parse_ext_adv(
     q: bytes, ts: float | None = None, ts_src: str | None = None
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Parse the payload of LE Extended Advertising Report subevent 0x0D."""
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     if len(q) < 1:
         return out
     n = q[0]
@@ -204,7 +207,7 @@ def parse_ext_adv(
         if len(q) < o + 24 + dl:
             break
         data = q[o + 24 : o + 24 + dl]
-        rec: dict = {
+        rec: dict[str, Any] = {
             "type": "adv",
             "kind": "ext",
             "event_type": event_type,
@@ -232,13 +235,13 @@ def parse_ext_adv(
 
 def parse_monitor_packet(
     data: bytes, ts: float | None = None, ts_src: str | None = None
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Parse one HCI monitor packet into JSON-records (empty if not relevant/truncated).
 
     Header: little-endian u16 opcode, u16 index, u16 payload length.
     opcode 2 = HCI command, opcode 3 = HCI event (LE meta events carry adverts).
     """
-    records: list[dict] = []
+    records: list[dict[str, Any]] = []
     if len(data) < 6:
         return records
     try:
@@ -276,11 +279,18 @@ def parse_cmsg_timestamp(control: bytes) -> float | None:
             return None
         if clen < _CMSG_HDR_SIZE or o + clen > len(control):
             return None
-        if level == SOL_SOCKET and ctype == SO_TIMESTAMP and clen >= _CMSG_HDR_SIZE + _TIMEVAL_SIZE:
+        if (
+            level == SOL_SOCKET
+            and ctype == SO_TIMESTAMP
+            and clen >= _CMSG_HDR_SIZE + _TIMEVAL_SIZE
+        ):
             try:
-                sec, usec = struct.unpack_from(_TIMEVAL_FMT, control, o + _CMSG_HDR_SIZE)
+                raw_timeval = struct.unpack_from(
+                    _TIMEVAL_FMT, control, o + _CMSG_HDR_SIZE
+                )
             except struct.error:
                 return None
+            sec, usec = int(raw_timeval[0]), int(raw_timeval[1])
             return sec + usec / 1_000_000.0
         step = (clen + _CMSG_ALIGN - 1) & ~(_CMSG_ALIGN - 1)
         if step <= 0:
@@ -305,7 +315,7 @@ class _Msghdr(ctypes.Structure):
     ]
 
 
-def recv_with_timestamp(libc, fd: int) -> tuple[bytes, float | None]:
+def recv_with_timestamp(libc: ctypes.CDLL, fd: int) -> tuple[bytes, float | None]:
     """Read one packet with recvmsg() and return (data, kernel_timestamp_or_None)."""
     buf = ctypes.create_string_buffer(4096)
     ctrl = ctypes.create_string_buffer(256)
@@ -474,11 +484,12 @@ def attach_filter(fd: int, program: list[tuple[int, int, int, int]]) -> None:
         err = ctypes.get_errno()
         raise OSError(err, os.strerror(err))
 
+
 def open_monitor_socket() -> int:
     """Open and bind a read-only HCI monitor socket. Raises OSError on failure."""
     libc = ctypes.CDLL(None, use_errno=True)
     # SOCK_RAW | SOCK_CLOEXEC (3 | 02000000 on Linux)
-    fd = libc.socket(AF_BLUETOOTH, 3 | 0o2000000, BTPROTO_HCI)
+    fd: int = libc.socket(AF_BLUETOOTH, 3 | 0o2000000, BTPROTO_HCI)
     if fd < 0:
         err = ctypes.get_errno()
         raise OSError(err, os.strerror(err))
@@ -498,16 +509,38 @@ def _ts_str(t: float) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line argument parser.
+
+    Returns:
+        Configured argument parser.
+    """
     p = argparse.ArgumentParser(
         description="Log LE advertising reports and scan commands as JSON Lines "
         "from the Linux HCI monitor socket (read-only, stdlib only)."
     )
-    p.add_argument("duration_pos", nargs="?", type=float, help="seconds to capture (legacy positional)")
+    p.add_argument(
+        "duration_pos",
+        nargs="?",
+        type=float,
+        help="seconds to capture (legacy positional)",
+    )
     p.add_argument("--duration", type=float, help="seconds to capture")
-    p.add_argument("addr_pos", nargs="?", help="optional single address filter (legacy positional)")
-    p.add_argument("--addr", action="append", default=[], help="address filter, repeatable (AA:BB:CC:DD:EE:FF)")
+    p.add_argument(
+        "addr_pos", nargs="?", help="optional single address filter (legacy positional)"
+    )
+    p.add_argument(
+        "--addr",
+        action="append",
+        default=[],
+        help="address filter, repeatable (AA:BB:CC:DD:EE:FF)",
+    )
     p.add_argument("--out", help="write JSON Lines to this file (default: stdout)")
-    p.add_argument("--stat-interval", type=float, default=60.0, help="progress interval in seconds (stderr)")
+    p.add_argument(
+        "--stat-interval",
+        type=float,
+        default=60.0,
+        help="progress interval in seconds (stderr)",
+    )
     p.add_argument(
         "--no-bpf",
         action="store_true",
@@ -517,10 +550,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the HCI monitor capture and write JSON Lines records.
+
+    Args:
+        argv: Command-line arguments; defaults to ``sys.argv[1:]``.
+
+    Returns:
+        Process exit code.
+    """
     args = build_parser().parse_args(argv)
     dur = args.duration if args.duration is not None else args.duration_pos
     if dur is None:
-        print("error: duration is required (positional seconds or --duration)", file=sys.stderr)
+        print(
+            "error: duration is required (positional seconds or --duration)",
+            file=sys.stderr,
+        )
         return 2
     addrs = {a.upper() for a in args.addr}
     if args.addr_pos:
@@ -543,68 +587,71 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
 
-    out_fh = open(args.out, "w", encoding="utf-8") if args.out else sys.stdout
-    status = sys.stderr
-    libc = ctypes.CDLL(None, use_errno=True)
+    with ExitStack() as stack:
+        out_fh = (
+            stack.enter_context(Path(args.out).open("w", encoding="utf-8"))
+            if args.out
+            else sys.stdout
+        )
+        status = sys.stderr
+        libc = ctypes.CDLL(None, use_errno=True)
 
-    def emit(rec: dict) -> None:
-        out_fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
-        out_fh.flush()
+        def emit(rec: dict[str, Any]) -> None:
+            out_fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+            out_fh.flush()
 
-    end = time.time() + dur
-    total_all = 0
-    total_logged = 0
-    last_stat = time.time()
-    watching = ", ".join(sorted(addrs)) if addrs else "all addresses"
-    print(
-        f"{_ts_str(time.time())} monitor started for {dur}s, watching {watching} "
-        f"(kernel filter: {'on' if kernel_filter else 'off'})",
-        file=status,
-        flush=True,
-    )
-    adv_stat_label = (
-        "adv/min from all devices passing kernel filter"
-        if kernel_filter
-        else "adv/min from all devices"
-    )
-    try:
-        while time.time() < end:
-            remaining = max(0.0, min(1.0, end - time.time()))
-            r, _, _ = select.select([fd], [], [], remaining)
-            if time.time() - last_stat > args.stat_interval:
-                print(
-                    f"{_ts_str(time.time())} stat: {total_all} {adv_stat_label}, "
-                    f"{total_logged} logged",
-                    file=status,
-                    flush=True,
-                )
-                total_all = 0
-                total_logged = 0
-                last_stat = time.time()
-            if not r:
-                continue
-            try:
-                d, kernel_ts = recv_with_timestamp(libc, fd)
-            except OSError:
-                break
-            if not d:
-                continue
-            if kernel_ts is not None:
-                ts, ts_src = kernel_ts, "kernel"
-            else:
-                ts, ts_src = time.time(), "recv"
-            for rec in parse_monitor_packet(d, ts, ts_src):
-                if rec["type"] == "adv":
-                    total_all += 1
-                    if addrs and rec["addr"].upper() not in addrs:
-                        continue
-                emit(rec)
-                total_logged += 1
-    finally:
-        os.close(fd)
-        if args.out:
-            out_fh.close()
-        print(f"{_ts_str(time.time())} monitor finished", file=status, flush=True)
+        end = time.time() + dur
+        total_all = 0
+        total_logged = 0
+        last_stat = time.time()
+        watching = ", ".join(sorted(addrs)) if addrs else "all addresses"
+        print(
+            f"{_ts_str(time.time())} monitor started for {dur}s, watching {watching} "
+            f"(kernel filter: {'on' if kernel_filter else 'off'})",
+            file=status,
+            flush=True,
+        )
+        adv_stat_label = (
+            "adv/min from all devices passing kernel filter"
+            if kernel_filter
+            else "adv/min from all devices"
+        )
+        try:
+            while time.time() < end:
+                remaining = max(0.0, min(1.0, end - time.time()))
+                r, _, _ = select.select([fd], [], [], remaining)
+                if time.time() - last_stat > args.stat_interval:
+                    print(
+                        f"{_ts_str(time.time())} stat: {total_all} {adv_stat_label}, "
+                        f"{total_logged} logged",
+                        file=status,
+                        flush=True,
+                    )
+                    total_all = 0
+                    total_logged = 0
+                    last_stat = time.time()
+                if not r:
+                    continue
+                try:
+                    d, kernel_ts = recv_with_timestamp(libc, fd)
+                except OSError:
+                    break
+                if not d:
+                    continue
+                if kernel_ts is not None:
+                    ts, ts_src = kernel_ts, "kernel"
+                else:
+                    ts, ts_src = time.time(), "recv"
+                for rec in parse_monitor_packet(d, ts, ts_src):
+                    if rec["type"] == "adv":
+                        total_all += 1
+                        if addrs and rec["addr"].upper() not in addrs:
+                            continue
+                    emit(rec)
+                    total_logged += 1
+        finally:
+            os.close(fd)
+            print(f"{_ts_str(time.time())} monitor finished", file=status, flush=True)
     return 0
 
 

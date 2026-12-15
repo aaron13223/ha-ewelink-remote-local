@@ -12,15 +12,17 @@ Usage:
 
 Exits 0 when no invalid event types are found, 1 on lint or parse errors.
 """
+
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from dataclasses import dataclass
 import importlib.util
 from pathlib import Path
 import re
 import sys
-from typing import Any, Iterable
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONST_PATH = PROJECT_ROOT / "custom_components" / "ewelink_remote_local" / "const.py"
@@ -35,9 +37,7 @@ BUTTON_KEYS = (
     "bottom_center",
     "bottom_right",
 )
-EVENT_ENTITY_RE = re.compile(
-    r"^event\.[a-z0-9_]+_(?:" + "|".join(BUTTON_KEYS) + r")$"
-)
+EVENT_ENTITY_RE = re.compile(r"^event\.[a-z0-9_]+_(?:" + "|".join(BUTTON_KEYS) + r")$")
 
 # Values produced for HA YAML tags that cannot be resolved offline.
 UNRESOLVED_TAG_PREFIX = "__yaml_unresolved_"
@@ -53,6 +53,7 @@ class LintError:
     message: str
 
     def format(self) -> str:
+        """Format the error as a single line for console output."""
         return f"{self.source}: {self.location}: {self.message}"
 
 
@@ -76,18 +77,17 @@ def is_integration_event_entity(entity_id: str) -> bool:
     return bool(EVENT_ENTITY_RE.match(entity_id.strip().lower()))
 
 
-def _yaml_loader():
+def _yaml_loader() -> tuple[Any, Any]:
     try:
         import yaml
     except ImportError as err:  # pragma: no cover - PyYAML is in .venv
-        raise RuntimeError(
-            "PyYAML is required to lint YAML automation files"
-        ) from err
+        raise RuntimeError("PyYAML is required to lint YAML automation files") from err
 
-    class AutomationLoader(yaml.SafeLoader):
-        pass
+    # Build the loader dynamically because PyYAML has no type stubs, so
+    # subclassing yaml.SafeLoader directly would fail under mypy strict.
+    AutomationLoader: Any = type("AutomationLoader", (yaml.SafeLoader,), {})
 
-    def _unresolved(loader, node):
+    def _unresolved(loader: Any, node: Any) -> str:
         tag = str(node.tag).lstrip("!")
         return f"{UNRESOLVED_TAG_PREFIX}{tag}__"
 
@@ -179,8 +179,7 @@ def _validate_values(
                     location=location,
                     value=candidate,
                     message=(
-                        f"invalid event_type {candidate!r}; "
-                        f"valid types: {allowed}"
+                        f"invalid event_type {candidate!r}; valid types: {allowed}"
                     ),
                 )
             )
@@ -347,8 +346,6 @@ def lint_data(
     """Lint parsed automation data (one automation, list, or mapping)."""
     problems: list[LintError] = []
     for automation in _iter_automations(data):
-        if not isinstance(automation, dict):
-            continue
         identifier = automation.get("id") or automation.get("alias") or "<unnamed>"
         _walk(
             automation,
@@ -419,6 +416,14 @@ def _expand_paths(raw_paths: list[str]) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Lint automation YAML files and print any invalid event types.
+
+    Args:
+        argv: Command-line arguments; defaults to ``sys.argv[1:]``.
+
+    Returns:
+        Process exit code: 0 when clean, 1 when problems are found.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Lint automations YAML for invalid ewelink_remote_local event types."

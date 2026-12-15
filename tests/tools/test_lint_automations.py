@@ -1,4 +1,5 @@
 """Tests for tools/lint_automations.py."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -21,7 +22,7 @@ def test_valid_event_types_loaded_from_const() -> None:
 
 
 def test_entity_id_detection() -> None:
-    assert is_integration_event_entity("event.bedroom_sonoff_r5_1_bottom_left")
+    assert is_integration_event_entity("event.r5_living_room_bottom_left")
     assert is_integration_event_entity("event.r5_70369702_top_center")
     assert not is_integration_event_entity("event.other_device_button")
     assert not is_integration_event_entity("sensor.r5_top_left")
@@ -34,7 +35,7 @@ alias: R5 bad trigger
 triggers:
   - trigger: event.received
     target:
-      entity_id: event.bedroom_sonoff_r5_1_bottom_left
+      entity_id: event.r5_living_room_bottom_left
     options:
       event_type:
         - Single Click
@@ -53,7 +54,7 @@ id: r5_ok
 triggers:
   - trigger: event.received
     target:
-      entity_id: event.bedroom_sonoff_r5_1_top_left
+      entity_id: event.r5_living_room_top_left
     options:
       event_type:
         - single_press

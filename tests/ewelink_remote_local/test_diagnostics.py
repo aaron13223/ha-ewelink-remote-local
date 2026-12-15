@@ -1,4 +1,5 @@
 """Tests for config entry diagnostics."""
+
 from __future__ import annotations
 
 from homeassistant.components.diagnostics import REDACTED
@@ -58,9 +59,7 @@ async def test_diagnostics_shape_and_counters(
     assert listener_diag["started"] is True
     assert listener_diag["registered_entries"] == [REMOTE_ID]
 
-    raw = make_r5_raw(
-        remote_id=REMOTE_ID, button=2, action=1, count=9
-    )
+    raw = make_r5_raw(remote_id=REMOTE_ID, button=2, action=1, count=9)
     inject_bluetooth_service_info(hass, make_service_info(raw))
     await hass.async_block_till_done()
 

@@ -1,4 +1,5 @@
 """Tests for event entities, packet dispatch and replay suppression."""
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,6 @@ from homeassistant.helpers.issue_registry import (
 
 from custom_components.ewelink_remote_local.const import (
     BUTTON_COUNT,
-    CONF_REMOTE_ID,
     DOMAIN,
     EVENT_DOUBLE,
     EVENT_LONG,
@@ -168,9 +168,7 @@ async def test_cached_history_packet_fires_no_event_on_setup_or_reload(
     hass, bluetooth_enabled, mock_config_entry
 ) -> None:
     """Hard rule 1: replay is DISABLED, so cached BLE history fires nothing."""
-    cached_raw = make_r5_raw(
-        remote_id=REMOTE_A, button=1, action=0, count=7
-    )
+    cached_raw = make_r5_raw(remote_id=REMOTE_A, button=1, action=0, count=7)
     # Inject the packet so it is present in the Bluetooth manager history
     # before the config entry is ever set up.
     inject_bluetooth_service_info(hass, make_service_info(cached_raw))
@@ -189,7 +187,9 @@ async def test_cached_history_packet_fires_no_event_on_setup_or_reload(
             return
         event_type = new_state.attributes.get("event_type")
         if event_type is not None:
-            fired.append((event.data["entity_id"], event_type, dict(new_state.attributes)))
+            fired.append(
+                (event.data["entity_id"], event_type, dict(new_state.attributes))
+            )
 
     unsub = hass.bus.async_listen(EVENT_STATE_CHANGED, _on_state_changed)
     try:

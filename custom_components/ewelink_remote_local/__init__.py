@@ -1,9 +1,10 @@
 """The eWeLink BLE Remote (local) integration."""
+
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.config_entries import ConfigEntry
 
 from .const import CONF_REMOTE_ID, DOMAIN
 from .listener import R5Listener

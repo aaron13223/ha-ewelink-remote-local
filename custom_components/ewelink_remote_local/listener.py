@@ -1,16 +1,17 @@
 """Shared Bluetooth listener and packet dispatch for eWeLink BLE remotes."""
+
 from __future__ import annotations
 
-import logging
 from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
+import logging
 from typing import Any
 
 from homeassistant.components.bluetooth import (
     BluetoothCallbackMatcher,
-    BluetoothChange,
     BluetoothCallbackReplay,
+    BluetoothChange,
     BluetoothScanningMode,
     BluetoothServiceInfoBleak,
     async_register_callback,
@@ -18,8 +19,8 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import (
     CONF_MODEL,
@@ -35,13 +36,19 @@ from .hci_monitor import AdvReport, HciMonitor
 _LOGGER = logging.getLogger(__name__)
 
 MAX_DIAGNOSTIC_PACKETS = 20
+# Bounded so a callback that never arrives cannot grow the pending set forever.
+_MAX_HCI_FIRST_KEYS = 32
 
 
 class R5Listener:
     """One shared BLE callback listener per Home Assistant instance."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        """Initialise the listener."""
+        """Initialize the listener.
+
+        Args:
+            hass: Home Assistant instance owning the Bluetooth callback.
+        """
         self.hass = hass
         self._entries: set[str] = set()
         self._discovered: set[str] = set()
@@ -71,7 +78,7 @@ class R5Listener:
         return self._started
 
     async def async_start(self) -> None:
-        """Register the Bluetooth callback (idempotent)."""
+        """Register the Bluetooth callback and start the HCI monitor (idempotent)."""
         if self._started:
             return
         self._started = True
@@ -98,7 +105,7 @@ class R5Listener:
         await self._hci.async_start()
 
     async def async_stop(self) -> None:
-        """Unregister the Bluetooth callback."""
+        """Unregister the Bluetooth callback and stop the HCI monitor."""
         self._stop()
 
     def _stop(self) -> None:
@@ -187,6 +194,8 @@ class R5Listener:
         remote_id = packet.remote_id
 
         if source == "callback":
+            # A callback copy of a press already seen via HCI clears its
+            # pending HCI-only marker.
             seen_keys = self._hci_first_keys.get(remote_id)
             if seen_keys is not None:
                 try:
@@ -205,7 +214,7 @@ class R5Listener:
         if remote_id in self._entries:
             if source == "hci":
                 self._hci_first_keys.setdefault(
-                    remote_id, deque(maxlen=32)
+                    remote_id, deque(maxlen=_MAX_HCI_FIRST_KEYS)
                 ).append(key)
                 self._counters["hci_only"] += 1
             self._counters["dispatched"] += 1
@@ -240,13 +249,18 @@ class R5Listener:
                     CONF_MODEL: packet.model,
                 },
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             _LOGGER.exception(
                 "Failed to start discovery flow for remote %s", packet.remote_id
             )
 
     def diagnostics(self) -> dict[str, Any]:
-        """Return diagnostics for the runtime listener."""
+        """Return diagnostics for the runtime listener.
+
+        Returns:
+            Counters, recent packets, dedupe state, registered entries and HCI
+            monitor status.
+        """
         return {
             "counters": dict(self._counters),
             "last_packets": [asdict(packet) for packet in self._last_packets],

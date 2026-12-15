@@ -1,12 +1,13 @@
 """Tests for custom_components.ewelink_remote_local.decode (plain pytest, no HA)."""
+
 from __future__ import annotations
 
 import dataclasses
 import importlib.util
 import json
+from pathlib import Path
 import random
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -43,11 +44,28 @@ def _fixture_ids(cases: list[dict]) -> list[str]:
     return [c["name"] for c in cases]
 
 
-def _pkt(remote_id="70369702", button=1, action=0, count=1, *, cmd=0, rand=0x5A,
-         tail=b"\x00\x00", version=1, seq="000000"):
+def _pkt(
+    remote_id="70369702",
+    button=1,
+    action=0,
+    count=1,
+    *,
+    cmd=0,
+    rand=0x5A,
+    tail=b"\x00\x00",
+    version=1,
+    seq="000000",
+):
     raw = packets.make_r5_raw(
-        remote_id=remote_id, button=button, action=action, count=count,
-        version=version, cmd=cmd, seq=seq, rand=rand, tail=tail,
+        remote_id=remote_id,
+        button=button,
+        action=action,
+        count=count,
+        version=version,
+        cmd=cmd,
+        seq=seq,
+        rand=rand,
+        tail=tail,
     )
     p = decode(raw)
     assert isinstance(p, R5Packet)
@@ -58,11 +76,20 @@ def _pkt(remote_id="70369702", button=1, action=0, count=1, *, cmd=0, rand=0x5A,
 # Contract shape
 # ---------------------------------------------------------------------------
 
+
 def test_module_contract_shape():
     assert MODELS == {6: "R5"}
     assert [f.name for f in dataclasses.fields(R5Packet)] == [
-        "model_type", "model", "version", "count", "remote_id",
-        "cmd", "button", "action", "seq", "rand",
+        "model_type",
+        "model",
+        "version",
+        "count",
+        "remote_id",
+        "cmd",
+        "button",
+        "action",
+        "seq",
+        "rand",
     ]
     assert R5Packet.__dataclass_params__.frozen is True
     assert hasattr(R5Packet, "__slots__")
@@ -76,6 +103,7 @@ def test_module_contract_shape():
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 def test_fixture_file_is_synthetic_labeled_list():
     assert isinstance(FIXTURES, list) and FIXTURES
@@ -128,22 +156,36 @@ def test_fixture_coverage_requirements():
     burst = [by_name[f"dup_burst_copy_{i:02d}"] for i in range(1, 19)]
     burst_expected = [c["expected"] for c in burst]
     assert all(e is not None for e in burst_expected)
-    assert len({(e["cmd"], e["button"], e["action"], e["count"]) for e in burst_expected}) == 1
+    assert (
+        len({(e["cmd"], e["button"], e["action"], e["count"]) for e in burst_expected})
+        == 1
+    )
     assert len({e["rand"] for e in burst_expected}) == 18
     assert len({c["raw_hex"][-4:] for c in burst}) == 18
     assert all(c["raw_hex"][-4:] != "0000" for c in burst)
 
     # malformed type 146 and other rejects
     for reject_name in (
-        "malformed_type_146", "short_empty", "short_1_byte", "short_header_only_13",
-        "short_28_bytes_truncated", "non_r5_ibeacon_advert", "non_r5_generic_advert",
-        "wrong_header_byte3_not_1b", "wrong_header_comp_id_not_ffff",
-        "wrong_header_fixed_byte7_bad", "invalid_button_0", "invalid_button_7",
+        "malformed_type_146",
+        "short_empty",
+        "short_1_byte",
+        "short_header_only_13",
+        "short_28_bytes_truncated",
+        "non_r5_ibeacon_advert",
+        "non_r5_generic_advert",
+        "wrong_header_byte3_not_1b",
+        "wrong_header_comp_id_not_ffff",
+        "wrong_header_fixed_byte7_bad",
+        "invalid_button_0",
+        "invalid_button_7",
         "invalid_action_3",
     ):
         assert reject_name in names
         assert by_name[reject_name]["expected"] is None
-    assert r5decode.decode(bytes.fromhex(by_name["malformed_type_146"]["raw_hex"]))["type"] == 146
+    assert (
+        r5decode.decode(bytes.fromhex(by_name["malformed_type_146"]["raw_hex"]))["type"]
+        == 146
+    )
     # minimum accepted length
     assert len(bytes.fromhex(by_name["min_length_29_no_tail"]["raw_hex"])) == 29
     assert by_name["min_length_29_no_tail"]["expected"] is not None
@@ -158,6 +200,7 @@ def test_fixture_coverage_requirements():
 # ---------------------------------------------------------------------------
 # Input types, garbage, fuzz
 # ---------------------------------------------------------------------------
+
 
 def test_decode_accepts_bytes_like():
     valid_cases = [c for c in FIXTURES if c["expected"] is not None][:5]
@@ -175,8 +218,24 @@ def test_decode_accepts_bytes_like():
 
 def test_decode_handles_weird_inputs_without_raising():
     weird = [
-        None, b"", bytearray(), memoryview(b""), "", "hello", 0, 1, -1, 123456789,
-        [], {}, set(), object(), b"\x00" * 29, b"\xff" * 31, 3.14, True,
+        None,
+        b"",
+        bytearray(),
+        memoryview(b""),
+        "",
+        "hello",
+        0,
+        1,
+        -1,
+        123456789,
+        [],
+        {},
+        set(),
+        object(),
+        b"\x00" * 29,
+        b"\xff" * 31,
+        3.14,
+        True,
     ]
     for value in weird:
         assert decode(value) is None  # type: ignore[arg-type]
@@ -207,7 +266,9 @@ def test_fuzz_decode_never_raises():
             pkt = decode(raw)
             assert pkt is None or isinstance(pkt, R5Packet)
     # Random single-byte mutations of a valid packet.
-    base = bytearray(packets.make_r5_raw(remote_id="70369702", button=3, action=1, count=8))
+    base = bytearray(
+        packets.make_r5_raw(remote_id="70369702", button=3, action=1, count=8)
+    )
     for i in range(len(base)):
         for _ in range(4):
             mutated = bytearray(base)
@@ -219,6 +280,7 @@ def test_fuzz_decode_never_raises():
 # ---------------------------------------------------------------------------
 # Parity with tools/r5decode.py
 # ---------------------------------------------------------------------------
+
 
 def test_parity_with_reference_on_random_valid_packets():
     rng = random.Random(0xC0FFEE)
@@ -233,8 +295,16 @@ def test_parity_with_reference_on_random_valid_packets():
         rand = rng.randrange(256)
         tail = bytes(rng.randrange(256) for _ in range(2))
         raw = packets.make_r5_raw(
-            remote_id=remote_id, button=button, action=action, count=count,
-            model_type=6, version=version, cmd=cmd, seq=seq, rand=rand, tail=tail,
+            remote_id=remote_id,
+            button=button,
+            action=action,
+            count=count,
+            model_type=6,
+            version=version,
+            cmd=cmd,
+            seq=seq,
+            rand=rand,
+            tail=tail,
         )
         # Vary total length: 29 (header+payload only), 31 (normal), up to 35.
         variant_choice = rng.randrange(3)
@@ -243,7 +313,9 @@ def test_parity_with_reference_on_random_valid_packets():
         elif variant_choice == 1:
             candidate = raw
         else:
-            candidate = raw + bytes(rng.randrange(256) for _ in range(rng.randint(1, 4)))
+            candidate = raw + bytes(
+                rng.randrange(256) for _ in range(rng.randint(1, 4))
+            )
 
         ref = r5decode.decode(candidate)
         assert ref is not None
@@ -279,9 +351,13 @@ def test_reference_accepts_semantically_invalid_packets_but_decode_rejects_them(
     rng = random.Random(0xBAD5EED)
     for _ in range(150):
         kind = rng.choice(("model", "button", "action"))
-        kwargs = dict(remote_id="70369702", button=rng.randint(1, 6),
-                      action=rng.randint(0, 2), count=rng.randrange(256),
-                      rand=rng.randrange(256))
+        kwargs = {
+            "remote_id": "70369702",
+            "button": rng.randint(1, 6),
+            "action": rng.randint(0, 2),
+            "count": rng.randrange(256),
+            "rand": rng.randrange(256),
+        }
         if kind == "model":
             kwargs["model_type"] = rng.choice([0, 1, 2, 5, 7, 146, 255])
         elif kind == "button":
@@ -297,6 +373,7 @@ def test_reference_accepts_semantically_invalid_packets_but_decode_rejects_them(
 # ---------------------------------------------------------------------------
 # Deduper
 # ---------------------------------------------------------------------------
+
 
 def _burst_packets() -> list[tuple[R5Packet, str]]:
     burst = [c for c in FIXTURES if c["name"].startswith("dup_burst_copy_")]
@@ -379,15 +456,22 @@ def test_deduper_same_press_interleaved_from_two_sources_fires_once():
     # rand/tail, same decoded fields), interleaved with another remote's press.
     results = []
     for i in range(18):
-        copy = _pkt(remote_id="70369702", button=2, action=2, count=9,
-                    rand=(0x20 if i % 2 == 0 else 0x80) + i % 7,
-                    tail=bytes([i, 0xFF - i]))
+        copy = _pkt(
+            remote_id="70369702",
+            button=2,
+            action=2,
+            count=9,
+            rand=(0x20 if i % 2 == 0 else 0x80) + i % 7,
+            tail=bytes([i, 0xFF - i]),
+        )
         results.append(d.is_new(copy))
         if i == 4:
             results.append(d.is_new(other))
-            results.append(d.is_new(
-                _pkt(remote_id="deadbeef", button=4, action=2, count=9, rand=0x99)
-            ))
+            results.append(
+                d.is_new(
+                    _pkt(remote_id="deadbeef", button=4, action=2, count=9, rand=0x99)
+                )
+            )
     assert results.count(True) == 2  # once for 70369702, once for deadbeef
     assert results[0] is True
     assert all(r is False for r in results[1:5])

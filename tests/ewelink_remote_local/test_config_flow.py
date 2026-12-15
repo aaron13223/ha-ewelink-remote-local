@@ -1,15 +1,14 @@
 """Tests for the ewelink_remote_local config flow."""
+
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import Iterator
+import time
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
-import pytest
 from bleak.backends.device import BLEDevice
-
 from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
     BluetoothServiceInfoBleak,
@@ -23,6 +22,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+import pytest
 
 from custom_components.ewelink_remote_local import config_flow as flow_module
 from custom_components.ewelink_remote_local.const import (
@@ -103,7 +103,7 @@ def _patch_process_advertisements(
         predicate: Any,
         matcher: Any,
         mode: Any,
-        timeout: float,
+        timeout: float,  # noqa: ASYNC109 - mirrors bluetooth.async_process_advertisements signature
     ) -> BluetoothServiceInfoBleak:
         if calls is not None:
             calls.append((matcher, mode, timeout))
@@ -124,6 +124,7 @@ def _patch_process_advertisements(
                 return info
         async with asyncio.timeout(timeout):
             await asyncio.sleep(3600)
+        raise AssertionError("asyncio.timeout should have raised TimeoutError")
 
     monkeypatch.setattr(
         flow_module, "async_process_advertisements", _fake_process_advertisements
@@ -293,9 +294,7 @@ async def test_user_flow_pairs_a_fresh_press(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "pair_name"
 
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == f"R5 {REMOTE_ID}"
 
@@ -488,9 +487,7 @@ async def test_user_flow_ignored_remote_can_be_paired(
     assert entries[0].title == "Re-paired remote"
 
 
-async def test_reconfigure_renames(
-    hass: HomeAssistant, mock_config_entry: Any
-) -> None:
+async def test_reconfigure_renames(hass: HomeAssistant, mock_config_entry: Any) -> None:
     """Reconfigure updates the entry title and keeps unique_id and data."""
     entry = mock_config_entry(REMOTE_ID, title="R5 old name")
     entry.add_to_hass(hass)

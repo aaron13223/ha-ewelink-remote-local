@@ -1,12 +1,12 @@
 """End-to-end replay tests: raw R5 advertisements in, native event entities out."""
+
 from __future__ import annotations
 
-import pytest
 from homeassistant.components.bluetooth import async_clear_advertisement_history
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ewelink_remote_local.const import (
@@ -62,9 +62,7 @@ async def test_duplicate_burst_yields_one_event(
     entity_id = _event_entity_id(hass, REMOTE_ID, 1)
     fired = capture_event_states(entity_id)
 
-    raw = make_r5_raw(
-        remote_id=REMOTE_ID, button=1, action=0, count=7, seq="000101"
-    )
+    raw = make_r5_raw(remote_id=REMOTE_ID, button=1, action=0, count=7, seq="000101")
     for i in range(18):
         # Clear HA's per-address advertisement history so every copy reaches the
         # integration callback; the integration's deduper must drop the 17 repeats.
@@ -85,9 +83,7 @@ async def test_same_press_from_two_sources_yields_one_event(
     entity_id = _event_entity_id(hass, REMOTE_ID, 2)
     fired = capture_event_states(entity_id)
 
-    raw = make_r5_raw(
-        remote_id=REMOTE_ID, button=2, action=1, count=9, seq="000202"
-    )
+    raw = make_r5_raw(remote_id=REMOTE_ID, button=2, action=1, count=9, seq="000202")
     for source in ("hci0", "hci1"):
         async_clear_advertisement_history(hass, R5_ADDRESS)
         await _inject(hass, raw, source=source)

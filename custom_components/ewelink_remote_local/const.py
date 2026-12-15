@@ -1,4 +1,5 @@
 """Constants for the eWeLink BLE Remote (local) integration. See docs/architecture.md."""
+
 from __future__ import annotations
 
 from typing import Final
@@ -11,9 +12,10 @@ R5_ADDRESS: Final = "66:55:44:33:22:11"
 SERVICE_UUID: Final = "1beeffff-0000-1000-8000-00805f9b34fb"
 
 MANUFACTURER: Final = "SONOFF"
+DEFAULT_MODEL: Final = "R5"
 
 CONF_REMOTE_ID: Final = "remote_id"  # 8 lowercase hex chars, e.g. "70369702"
-CONF_MODEL: Final = "model"          # e.g. "R5"
+CONF_MODEL: Final = "model"  # e.g. "R5"
 
 # async_dispatcher_send(hass, SIGNAL_PACKET.format(remote_id=...), packet: R5Packet)
 SIGNAL_PACKET: Final = "ewelink_remote_local_{remote_id}"

@@ -20,7 +20,7 @@ Modifications for this project:
 from __future__ import annotations
 
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import time as _time
 from typing import Any
 from unittest.mock import patch
@@ -121,7 +121,7 @@ def _advertisement_fields(
     unavailable or unparseable.
     """
     if raw is not None:
-        try:
+        with suppress(Exception):  # malformed raw falls back to defaults below
             local_name, service_uuids, manufacturer_data, service_data, tx_power = (
                 parse_advertisement_data_bytes(raw)
             )
@@ -135,8 +135,6 @@ def _advertisement_fields(
                 dict(service_data),
                 tx_power,
             )
-        except Exception:  # noqa: BLE001 - malformed raw falls back below
-            pass
     return None, [SERVICE_UUID], {}, {}, None
 
 
@@ -271,7 +269,9 @@ def inject_bluetooth_service_info_with_time_and_source(
     source: str,
 ) -> None:
     """Inject service info from an explicit source at an explicit monotonic time."""
-    connectable = info.connectable if isinstance(info, BluetoothServiceInfoBleak) else True
+    connectable = (
+        info.connectable if isinstance(info, BluetoothServiceInfoBleak) else True
+    )
     bleak_info = _service_info_bleak(
         info,
         source=source,

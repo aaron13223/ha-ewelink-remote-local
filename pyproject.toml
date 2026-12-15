@@ -1,0 +1,69 @@
+# Tooling config only: the integration itself is installed by copying
+# custom_components/ (HACS), not as a Python package. The version lives in
+# custom_components/ewelink_remote_local/manifest.json.
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "A",     # flake8-builtins
+    "ASYNC", # flake8-async
+    "B",     # flake8-bugbear
+    "BLE",   # blind except
+    "C4",    # flake8-comprehensions
+    "D",     # pydocstyle (PEP 257)
+    "E",     # pycodestyle errors
+    "F",     # pyflakes
+    "G",     # logging format (lazy %-style)
+    "I",     # isort
+    "LOG",   # flake8-logging
+    "PERF",  # perflint
+    "PIE",   # flake8-pie
+    "PT",    # flake8-pytest-style
+    "PTH",   # pathlib over os.path
+    "RET",   # flake8-return
+    "RUF",   # ruff-specific
+    "S",     # bandit (security)
+    "SIM",   # flake8-simplify
+    "T20",   # no print() in the integration
+    "TRY",   # tryceratops
+    "UP",    # pyupgrade
+    "W",     # pycodestyle warnings
+]
+ignore = [
+    "S101",   # assert for type narrowing (Home Assistant convention)
+    "D202",   # blank line after function docstring (HA style allows it)
+    "D203",   # conflicts with D211
+    "D213",   # conflicts with D212
+    "E501",   # line length is handled by the formatter
+    "TRY003", # long messages in exception constructors are fine
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D1", "S101", "S105", "S106", "S311", "PT011", "PT018", "PLR2004", "SLF001"]
+"tools/**" = ["T20", "S603", "S607"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tools", "tests"]
+combine-as-imports = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.14"
+files = ["custom_components", "tools"]
+strict = true
+warn_unreachable = true
+# Home Assistant and its deps are typed; third-party stubs may be missing.
+ignore_missing_imports = true
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]

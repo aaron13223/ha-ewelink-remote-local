@@ -1,4 +1,5 @@
 """Diagnostics support for eWeLink BLE Remote (local)."""
+
 from __future__ import annotations
 
 from typing import Any

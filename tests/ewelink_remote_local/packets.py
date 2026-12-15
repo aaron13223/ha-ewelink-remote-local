@@ -3,6 +3,7 @@
 All fixtures built here are SYNTHETIC (label: source="synthetic"). Real captures, when added,
 go in fixtures.json with source="hci_mon" or "ble_passthrough_unpadded".
 """
+
 from __future__ import annotations
 
 HEADER = bytes.fromhex("0201021B05FFFFEE1BC878F64A")  # raw[0:13]
@@ -33,5 +34,5 @@ def make_r5_raw(
     y[10] = action & 0xFF
     y[11:14] = bytes.fromhex(seq)
     x = bytes(y[:7]) + bytes(b ^ rand for b in y[7:15]) + bytes([rand])
-    payload = bytes(a ^ b for a, b in zip(x, ENCODE_TABLE))
+    payload = bytes(a ^ b for a, b in zip(x, ENCODE_TABLE, strict=True))
     return HEADER + payload + tail

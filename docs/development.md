@@ -4,15 +4,15 @@
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -r requirements_test.txt
+.venv/bin/pip install -r requirements_dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-`pytest.ini` sets `asyncio_mode=auto` and `pythonpath=.`. The suite covers the decoder (including real captured
+Coding, commit and release conventions are in [CONTRIBUTING.md](../CONTRIBUTING.md). `pyproject.toml` sets `asyncio_mode=auto` and `pythonpath=.`. The suite covers the decoder (including real captured
 packets in `tests/ewelink_remote_local/fixtures*.json`), config flow, replay/dedupe rules, entities, diagnostics,
 the HCI monitor parser and BPF filter, and the tools.
 
-CI (`.github/workflows/validate.yml`) runs hassfest, the HACS validator and the test suite.
+CI (`.github/workflows/validate.yml`) runs hassfest, the HACS validator, ruff, mypy and the test suite.
 
 `tests/ewelink_remote_local/packets.py::make_r5_raw(...)` builds valid advertisements for tests.
 

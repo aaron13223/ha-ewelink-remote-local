@@ -22,18 +22,20 @@ Usage:
   hci_analyze.py capture.jsonl [--events events.jsonl|home-assistant.log]
                   [--addr AA:BB:CC:DD:EE:FF] [--remote-id 70369702] [--json]
 """
+
 from __future__ import annotations
 
 import argparse
-import dataclasses
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import datetime
 import importlib.util
+from itertools import pairwise
 import json
 import os
+from pathlib import Path
 import re
 import sys
-from collections import defaultdict
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,9 +71,17 @@ ACTION_BY_NAME = {
 # Capture loading / grouping
 # ---------------------------------------------------------------------------
 
-def load_jsonl_lines(lines) -> list[dict]:
-    """Parse JSON Lines, skipping blank and malformed lines."""
-    out: list[dict] = []
+
+def load_jsonl_lines(lines: Iterable[object]) -> list[dict[str, Any]]:
+    """Parse JSON Lines, skipping blank and malformed lines.
+
+    Args:
+        lines: Iterable of text lines, possibly containing non-string items.
+
+    Returns:
+        Parsed JSON objects (only dict values are kept).
+    """
+    out: list[dict[str, Any]] = []
     for line in lines:
         if not isinstance(line, str):
             continue
@@ -87,17 +97,25 @@ def load_jsonl_lines(lines) -> list[dict]:
     return out
 
 
-def load_jsonl(path: str | os.PathLike) -> list[dict]:
-    with open(path, encoding="utf-8") as fh:
+def load_jsonl(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """Load a JSON Lines capture file.
+
+    Args:
+        path: Path to the JSONL capture.
+
+    Returns:
+        Parsed JSON objects from the file.
+    """
+    with Path(path).open(encoding="utf-8") as fh:
         return load_jsonl_lines(fh)
 
 
 def group_presses(
-    records: list[dict],
+    records: list[dict[str, Any]],
     *,
     addr: str | None = None,
     remote_id: str | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Group decoded R5 adv records into presses keyed by (remote_id, press counter).
 
     Returns presses ordered by first HCI timestamp. Each press has:
@@ -106,7 +124,7 @@ def group_presses(
     """
     want_addr = addr.upper() if addr else None
     want_remote = remote_id.lower() if remote_id else None
-    by_key: dict[tuple[str, int], dict] = {}
+    by_key: dict[tuple[str, int], dict[str, Any]] = {}
     for rec in records:
         if rec.get("type") not in (None, "adv"):
             continue
@@ -167,14 +185,21 @@ def group_presses(
     return presses
 
 
-def find_gaps(presses: list[dict]) -> list[dict]:
-    """Find missing press-counter values between chronologically consecutive presses."""
-    by_remote: dict[str, list[dict]] = defaultdict(list)
+def find_gaps(presses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Find missing press-counter values between chronologically consecutive presses.
+
+    Args:
+        presses: Grouped press records.
+
+    Returns:
+        Gap records with the missing counter values and timestamps.
+    """
+    by_remote: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for press in sorted(presses, key=lambda p: p["first_ts"]):
         by_remote[press["remote_id"]].append(press)
-    gaps: list[dict] = []
+    gaps: list[dict[str, Any]] = []
     for rid, plist in by_remote.items():
-        for prev, cur in zip(plist, plist[1:]):
+        for prev, cur in pairwise(plist):
             delta = (cur["count"] - prev["count"]) & 0xFF
             if delta in (0, 1):
                 continue
@@ -193,12 +218,12 @@ def find_gaps(presses: list[dict]) -> list[dict]:
     return gaps
 
 
-def scan_commands(records: list[dict]) -> list[dict]:
+def scan_commands(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the scan command records in capture order."""
     return [r for r in records if r.get("type") == "cmd" and "name" in r]
 
 
-def filter_dup_values(records: list[dict]) -> list[int]:
+def filter_dup_values(records: list[dict[str, Any]]) -> list[int]:
     """Return the distinct filter_dup values seen, sorted."""
     vals = {
         int(r["filter_dup"])
@@ -253,9 +278,10 @@ def _parse_action(value: Any) -> int | None:
     return None
 
 
-def _parse_event_obj(obj: dict) -> dict | None:
-    data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
-    merged = {**data, **{k: v for k, v in obj.items() if k != "data"}}
+def _parse_event_obj(obj: dict[str, Any]) -> dict[str, Any] | None:
+    raw_data = obj.get("data")
+    data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
+    merged: dict[str, Any] = {**data, **{k: v for k, v in obj.items() if k != "data"}}
     ts = parse_timestamp(
         merged.get(
             "ts",
@@ -299,7 +325,7 @@ def _parse_event_obj(obj: dict) -> dict | None:
     }
 
 
-def parse_event_line(line: str) -> dict | None:
+def parse_event_line(line: str) -> dict[str, Any] | None:
     """Parse one event-timeline line (JSON object or HA log line). Returns None to skip."""
     s = line.strip()
     if not s:
@@ -350,9 +376,17 @@ def parse_event_line(line: str) -> dict | None:
     }
 
 
-def load_events(path: str | os.PathLike) -> list[dict]:
-    events: list[dict] = []
-    with open(path, encoding="utf-8", errors="replace") as fh:
+def load_events(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """Load an event timeline from JSON Lines or Home Assistant log text.
+
+    Args:
+        path: Path to the events file.
+
+    Returns:
+        Parsed events sorted by timestamp.
+    """
+    events: list[dict[str, Any]] = []
+    with Path(path).open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             ev = parse_event_line(line)
             if ev is not None:
@@ -361,15 +395,17 @@ def load_events(path: str | os.PathLike) -> list[dict]:
     return events
 
 
-def match_events(presses: list[dict], events: list[dict]) -> tuple[dict[tuple[str, int], list[dict]], list[dict]]:
+def match_events(
+    presses: list[dict[str, Any]], events: list[dict[str, Any]]
+) -> tuple[dict[tuple[str, int], list[dict[str, Any]]], list[dict[str, Any]]]:
     """Match callback/event timeline entries to presses by (remote_id, count).
 
     Falls back to button/action/window matching when an event has no count.
     Returns (matches keyed by (remote_id, count), unmatched events).
     """
-    matched: dict[tuple[str, int], list[dict]] = defaultdict(list)
-    unmatched: list[dict] = []
-    by_count: dict[int, list[dict]] = defaultdict(list)
+    matched: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
+    unmatched: list[dict[str, Any]] = []
+    by_count: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for p in presses:
         by_count[p["count"]].append(p)
     for ev in events:
@@ -419,26 +455,40 @@ def match_events(presses: list[dict], events: list[dict]) -> tuple[dict[tuple[st
 
 
 def analyze(
-    records: list[dict],
-    events: list[dict] | None = None,
+    records: list[dict[str, Any]],
+    events: list[dict[str, Any]] | None = None,
     *,
     addr: str | None = None,
     remote_id: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
+    """Group presses, find gaps, and optionally match event timings.
+
+    Args:
+        records: Parsed hci_mon.py JSONL records.
+        events: Optional parsed HA event timeline.
+        addr: Filter advertising reports to this BLE address.
+        remote_id: Filter to one R5 remote_id.
+
+    Returns:
+        Analysis result mapping with presses, gaps, scan commands, and events.
+    """
     presses = group_presses(records, addr=addr, remote_id=remote_id)
     gaps = find_gaps(presses)
     cmds = scan_commands(records)
     dups = filter_dup_values(records)
-    unmatched: list[dict] = []
+    unmatched: list[dict[str, Any]] = []
     if events is not None:
         matched, unmatched = match_events(presses, events)
         for p in presses:
             evs = matched.get((p["remote_id"], p["count"]), [])
             p["callback_copies"] = len(evs)
             if evs:
-                p["latency_ms"] = round((evs[0].get("ts", p["first_ts"]) - p["first_ts"]) * 1000.0, 3)
+                p["latency_ms"] = round(
+                    (evs[0].get("ts", p["first_ts"]) - p["first_ts"]) * 1000.0, 3
+                )
                 p["latencies_ms"] = [
-                    round((e.get("ts", p["first_ts"]) - p["first_ts"]) * 1000.0, 3) for e in evs
+                    round((e.get("ts", p["first_ts"]) - p["first_ts"]) * 1000.0, 3)
+                    for e in evs
                 ]
             else:
                 p["latency_ms"] = None
@@ -456,6 +506,7 @@ def analyze(
 # Reporting
 # ---------------------------------------------------------------------------
 
+
 def _fmt_time(ts: float | None) -> str:
     if ts is None:
         return "-"
@@ -463,7 +514,16 @@ def _fmt_time(ts: float | None) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
 
 
-def format_report(result: dict, verbose: bool = False) -> str:
+def format_report(result: dict[str, Any], verbose: bool = False) -> str:
+    """Render an analysis result as a human-readable report.
+
+    Args:
+        result: Result mapping returned by ``analyze``.
+        verbose: Include every scan command record.
+
+    Returns:
+        Multi-line report text.
+    """
     lines: list[str] = []
     cmds = result["scan_commands"]
     lines.append(f"scan commands: {len(cmds)}")
@@ -512,26 +572,41 @@ def format_report(result: dict, verbose: bool = False) -> str:
     return "\n".join(lines)
 
 
-def _jsonable_press(p: dict) -> dict:
+def _jsonable_press(p: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in p.items() if k != "copies"}
-    out["copies"] = [
-        {k: v for k, v in c.items() if k != "packet"} for c in p["copies"]
-    ]
+    out["copies"] = [{k: v for k, v in c.items() if k != "packet"} for c in p["copies"]]
     return out
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    """Build the command-line argument parser.
+
+    Returns:
+        Configured argument parser.
+    """
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("capture", help="hci_mon.py JSONL capture")
     p.add_argument("--events", help="HA log or event timeline (JSONL / log lines)")
     p.add_argument("--addr", help="filter adv reports to this BLE address")
     p.add_argument("--remote-id", help="filter to one R5 remote_id (8 hex)")
-    p.add_argument("--verbose", action="store_true", help="print every scan command record")
+    p.add_argument(
+        "--verbose", action="store_true", help="print every scan command record"
+    )
     p.add_argument("--json", action="store_true", help="emit the analysis as JSON")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the analyzer CLI.
+
+    Args:
+        argv: Command-line arguments; defaults to ``sys.argv[1:]``.
+
+    Returns:
+        Process exit code.
+    """
     args = build_parser().parse_args(argv)
     records = load_jsonl(args.capture)
     events = load_events(args.events) if args.events else None

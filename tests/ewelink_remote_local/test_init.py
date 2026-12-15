@@ -1,4 +1,5 @@
 """Tests for integration setup, unload and reload lifecycle."""
+
 from __future__ import annotations
 
 import logging
@@ -9,13 +10,12 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ewelink_remote_local import listener as listener_module
 from custom_components.ewelink_remote_local.const import (
     BUTTON_COUNT,
     BUTTON_KEYS,
-    CONF_REMOTE_ID,
     DOMAIN,
     MANUFACTURER,
     R5_ADDRESS,
@@ -26,7 +26,9 @@ REMOTE_A = "70369702"
 REMOTE_B = "11223344"
 
 
-def _event_entries(entity_registry: er.EntityRegistry, entry_id: str) -> list[er.RegistryEntry]:
+def _event_entries(
+    entity_registry: er.EntityRegistry, entry_id: str
+) -> list[er.RegistryEntry]:
     """Return all event-registry entries belonging to a config entry."""
     return [
         registry_entry
@@ -65,9 +67,7 @@ async def test_setup_single_entry_creates_listener_and_entities(
     assert len(event_entries) == BUTTON_COUNT
 
     by_unique_id = {reg.unique_id: reg for reg in event_entries}
-    expected_unique_ids = {
-        f"{REMOTE_A}_button_{n}" for n in range(1, BUTTON_COUNT + 1)
-    }
+    expected_unique_ids = {f"{REMOTE_A}_button_{n}" for n in range(1, BUTTON_COUNT + 1)}
     assert set(by_unique_id) == expected_unique_ids
 
     for button in range(1, BUTTON_COUNT + 1):
@@ -118,9 +118,7 @@ async def test_two_entries_share_one_listener_until_last_unload(
         calls.append((args, kwargs))
         return original_register(*args, **kwargs)
 
-    monkeypatch.setattr(
-        listener_module, "async_register_callback", _recording_register
-    )
+    monkeypatch.setattr(listener_module, "async_register_callback", _recording_register)
 
     entry_a = mock_config_entry(remote_id=REMOTE_A)
     entry_b = mock_config_entry(remote_id=REMOTE_B)

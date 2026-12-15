@@ -1,18 +1,20 @@
 """Read-only HCI monitor-socket reader for eWeLink BLE remote advertisements.
 
-Uses the same Linux HCI_CHANNEL_MONITOR mechanism as tools/hci_mon.py. Pure
-packet parsing lives at the top of this module (no I/O, easy to unit-test);
-the socket/event-loop glue is in ``HciMonitor`` below.
+Uses the Linux ``HCI_CHANNEL_MONITOR`` mechanism. Pure packet parsing lives at
+the top of this module (no I/O, easy to unit-test); the socket/event-loop glue
+is in ``HciMonitor`` below.
 """
+
 from __future__ import annotations
 
+from collections.abc import Callable, Collection, Iterable
+import contextlib
 import ctypes
+from dataclasses import dataclass
 import logging
 import os
 import struct
 import time
-from collections.abc import Callable, Collection, Iterable
-from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -24,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ISSUE_HCI_MONITOR_UNAVAILABLE = "hci_monitor_unavailable"
 
-# Linux sockaddr_hci / HCI monitor constants (same as tools/hci_mon.py).
+# Linux sockaddr_hci / HCI monitor constants.
 _AF_BLUETOOTH = 31
 _BTPROTO_HCI = 1
 _HCI_CHANNEL_MONITOR = 2
@@ -33,11 +35,32 @@ _SOCK_RAW = 3
 _SOCK_NONBLOCK = 0o4000
 _SOCK_CLOEXEC = 0o2000000
 
+# HCI monitor header: opcode LE16, index LE16, length LE16.
+_MONITOR_HEADER_LEN = 6
 # HCI monitor packet opcodes.
+_HCI_MONITOR_OP_COMMAND = 2
 _HCI_MONITOR_OP_EVENT = 3
 _HCI_EV_LE_META = 0x3E
 _LE_META_ADV_REPORT = 0x02
 _LE_META_EXT_ADV_REPORT = 0x0D
+# LE Meta event header: event code plus parameter length.
+_LE_META_HEADER_LEN = 2
+# Socket read bounds: cap reads per loop callback and bytes per read.
+_MAX_PACKETS_PER_READ = 256
+_SOCKET_READ_SIZE = 65536
+
+# Legacy advertising report layout offsets (relative to the report start).
+_LEGACY_REPORT_BASE_LEN = 10
+_LEGACY_ADDR_OFFSET = 2
+_LEGACY_DATA_LEN_OFFSET = 8
+_LEGACY_DATA_OFFSET = 9
+
+# Extended advertising report layout offsets (relative to the report start).
+_EXT_REPORT_BASE_LEN = 24
+_EXT_ADDR_OFFSET = 3
+_EXT_RSSI_OFFSET = 13
+_EXT_DATA_LEN_OFFSET = 23
+_EXT_DATA_OFFSET = 24
 
 
 class _SockaddrHci(ctypes.Structure):
@@ -53,6 +76,15 @@ class _SockaddrHci(ctypes.Structure):
 # Classic BPF / socket filter constants (linux/filter.h).
 _SOL_SOCKET = 1
 _SO_ATTACH_FILTER = 26
+
+
+# Classic BPF instruction opcodes (linux/filter.h).
+_BPF_LD_B_ABS = 0x30  # BPF_LD | BPF_B | BPF_ABS
+_BPF_JA = 0x05  # BPF_JMP | BPF_JA
+_BPF_JEQ_K = 0x15  # BPF_JMP | BPF_JEQ | BPF_K
+_BPF_RET_K = 0x06  # BPF_RET | BPF_K
+_BPF_RET_DROP = 0
+_BPF_RET_ACCEPT = 0xFFFF
 
 
 class _SockFilter(ctypes.Structure):
@@ -86,18 +118,26 @@ def build_adv_filter(
     an HCI event, opcode 2 an HCI command. Accepts LE Advertising Report
     (subevent 0x02) and LE Extended Advertising Report (0x0D) events whose
     first report address is in ``addresses``; when ``include_commands`` is
-    true also accepts every opcode-2 command packet. Returns 0 to drop and
-    0xFFFF to accept the whole packet.
+    true also accepts every opcode-2 command packet.
+
+    Args:
+        addresses: Bluetooth addresses in colon-separated form.
+        include_commands: Whether to accept HCI command monitor packets too.
+
+    Returns:
+        BPF instructions as ``(code, jt, jf, k)`` tuples; returns 0 to drop and
+        0xFFFF to accept the whole packet.
+
+    Raises:
+        ValueError: If any address is not a colon-separated 6-byte address.
     """
-    bpf_ld_b_abs = 0x30  # BPF_LD | BPF_B | BPF_ABS
-    bpf_ja = 0x05  # BPF_JMP | BPF_JA
-    bpf_jeq_k = 0x15  # BPF_JMP | BPF_JEQ | BPF_K
-    bpf_ret_k = 0x06  # BPF_RET | BPF_K
 
     def insn(code: int, k: int, jt: int = 0, jf: int = 0) -> tuple[int, int, int, int]:
+        """Return one BPF instruction tuple."""
         return (code, jt, jf, k)
 
     def address_le(addr: str) -> bytes:
+        """Convert a colon-separated address to little-endian bytes."""
         parts = addr.split(":")
         if len(parts) != 6 or any(len(part) != 2 for part in parts):
             raise ValueError(f"invalid Bluetooth address: {addr!r}")
@@ -108,61 +148,74 @@ def build_adv_filter(
         return raw[::-1]
 
     wanted = [address_le(address) for address in addresses]
-    drop = insn(bpf_ret_k, 0)
-    accept = insn(bpf_ret_k, 0xFFFF)
+    drop = insn(_BPF_RET_K, _BPF_RET_DROP)
+    accept = insn(_BPF_RET_K, _BPF_RET_ACCEPT)
     prog: list[tuple[int, int, int, int]] = [
-        insn(bpf_ld_b_abs, 0),  # 0: A = monitor opcode low byte
-        insn(bpf_jeq_k, 3, jt=0, jf=1),  # 1: event? -> 2, else -> 3
-        insn(bpf_ja, 6),  # 2: jump to event section (index 9)
-        insn(bpf_jeq_k, 2, jt=1, jf=0),  # 3: command? -> 5, else -> 4
+        insn(_BPF_LD_B_ABS, 0),  # 0: A = monitor opcode low byte
+        insn(
+            _BPF_JEQ_K, _HCI_MONITOR_OP_EVENT, jt=0, jf=1
+        ),  # 1: event? -> 2, else -> 3
+        insn(_BPF_JA, 6),  # 2: jump to event section (index 9)
+        insn(
+            _BPF_JEQ_K, _HCI_MONITOR_OP_COMMAND, jt=1, jf=0
+        ),  # 3: command? -> 5, else -> 4
         drop,  # 4: drop other monitor opcodes
-        insn(bpf_ld_b_abs, 1),  # 5: A = monitor opcode high byte
-        insn(bpf_jeq_k, 0, jt=0, jf=1),  # 6: LE16 high byte 0? -> 7, else -> 8
+        insn(_BPF_LD_B_ABS, 1),  # 5: A = monitor opcode high byte
+        insn(_BPF_JEQ_K, 0, jt=0, jf=1),  # 6: LE16 high byte 0? -> 7, else -> 8
         accept if include_commands else drop,  # 7: accept/drop commands
         drop,  # 8: drop opcode high byte != 0
-        insn(bpf_ld_b_abs, 1),  # 9: event path: opcode high byte
-        insn(bpf_jeq_k, 0, jt=1, jf=0),  # 10: == 0? -> 12, else -> 11
+        insn(_BPF_LD_B_ABS, 1),  # 9: event path: opcode high byte
+        insn(_BPF_JEQ_K, 0, jt=1, jf=0),  # 10: == 0? -> 12, else -> 11
         drop,  # 11
-        insn(bpf_ld_b_abs, 6),  # 12: event code
-        insn(bpf_jeq_k, 0x3E, jt=1, jf=0),  # 13: LE meta? -> 15, else -> 14
+        insn(_BPF_LD_B_ABS, 6),  # 12: event code
+        insn(_BPF_JEQ_K, _HCI_EV_LE_META, jt=1, jf=0),  # 13: LE meta? -> 15, else -> 14
         drop,  # 14
-        insn(bpf_ld_b_abs, 8),  # 15: LE meta subevent
-        insn(bpf_jeq_k, 0x02, jt=0, jf=1),  # 16: legacy adv? -> 17, else -> 18
-        insn(bpf_ja, 0),  # 17: patched to legacy block
-        insn(bpf_jeq_k, 0x0D, jt=0, jf=1),  # 18: extended adv? -> 19, else -> 20
-        insn(bpf_ja, 0),  # 19: patched to extended block
+        insn(_BPF_LD_B_ABS, 8),  # 15: LE meta subevent
+        insn(_BPF_JEQ_K, _LE_META_ADV_REPORT, jt=0, jf=1),  # 16: legacy adv? -> 17
+        insn(_BPF_JA, 0),  # 17: patched to legacy block
+        insn(_BPF_JEQ_K, _LE_META_EXT_ADV_REPORT, jt=0, jf=1),  # 18: extended? -> 19
+        insn(_BPF_JA, 0),  # 19: patched to extended block
         drop,  # 20
     ]
 
     def append_report_match(addr_offset: int) -> None:
+        """Append address matching blocks for the first advertising report."""
         # num_reports at byte 9 must be non-zero.
-        prog.append(insn(bpf_ld_b_abs, 9))
-        prog.append(insn(bpf_jeq_k, 0, jt=0, jf=1))
+        prog.append(insn(_BPF_LD_B_ABS, 9))
+        prog.append(insn(_BPF_JEQ_K, 0, jt=0, jf=1))
         prog.append(drop)
         for address in wanted:
             base = len(prog)
             # 6 byte loads + 6 JEQs + 1 accept RET = 13 instructions per address.
             for i in range(6):
-                prog.append(insn(bpf_ld_b_abs, addr_offset + i))
+                prog.append(insn(_BPF_LD_B_ABS, addr_offset + i))
                 jeq_index = len(prog)
                 # On mismatch skip the rest of this block (and its RET) to
                 # the next address block: base + 13 is the block end.
                 jf = base + 13 - (jeq_index + 1)
-                prog.append(insn(bpf_jeq_k, address[i], jt=0, jf=jf))
+                prog.append(insn(_BPF_JEQ_K, address[i], jt=0, jf=jf))
             prog.append(accept)
 
     legacy_start = len(prog)
-    prog[17] = insn(bpf_ja, legacy_start - 18)
+    prog[17] = insn(_BPF_JA, legacy_start - 18)
     append_report_match(12)  # legacy: [12..17] is the first report address
     ext_start = len(prog)
-    prog[19] = insn(bpf_ja, ext_start - 20)
+    prog[19] = insn(_BPF_JA, ext_start - 20)
     append_report_match(13)  # extended: [13..18] is the first report address
     prog.append(drop)
     return prog
 
 
 def attach_filter(fd: int, program: list[tuple[int, int, int, int]]) -> None:
-    """Attach a classic BPF program to ``fd`` via SO_ATTACH_FILTER."""
+    """Attach a classic BPF program to ``fd`` via SO_ATTACH_FILTER.
+
+    Args:
+        fd: Open monitor socket file descriptor.
+        program: BPF instructions as ``(code, jt, jf, k)`` tuples.
+
+    Raises:
+        OSError: If the kernel rejects the filter.
+    """
     libc = ctypes.CDLL(None, use_errno=True)
     setsockopt = libc.setsockopt
     setsockopt.argtypes = [
@@ -191,20 +244,37 @@ def attach_filter(fd: int, program: list[tuple[int, int, int, int]]) -> None:
         err = ctypes.get_errno()
         raise OSError(err, os.strerror(err))
 
+
 @dataclass(frozen=True, slots=True)
 class AdvReport:
-    """One parsed BLE advertising report from an HCI monitor packet."""
+    """One parsed BLE advertising report from an HCI monitor packet.
 
-    address: str  # uppercase "AA:BB:CC:DD:EE:FF"
-    raw: bytes  # raw AD payload, same bytes as BluetoothServiceInfoBleak.raw
+    Attributes:
+        address: Uppercase colon-separated Bluetooth address.
+        raw: Raw AD payload, the same bytes as `BluetoothServiceInfoBleak.raw`.
+        rssi: Received signal strength in dBm.
+        timestamp: `time.time()` when the monitor packet was read.
+        event_type: HCI advertising event type or event type bitmask.
+        extended: Whether this came from an extended advertising report.
+    """
+
+    address: str
+    raw: bytes
     rssi: int
-    timestamp: float  # time.time() when the monitor packet was read
+    timestamp: float
     event_type: int = 0
     extended: bool = False
 
 
 def format_address(addr_le: bytes) -> str:
-    """Convert 6 little-endian address bytes to uppercase colon-separated form."""
+    """Convert 6 little-endian address bytes to uppercase colon-separated form.
+
+    Args:
+        addr_le: Address bytes in little-endian order.
+
+    Returns:
+        Address such as ``AA:BB:CC:DD:EE:FF``.
+    """
     return ":".join(f"{byte:02X}" for byte in reversed(addr_le))
 
 
@@ -216,16 +286,27 @@ def parse_le_advertising_reports(
     """Parse an HCI LE Meta event payload (starting with event code 0x3E).
 
     Accepts legacy LE Advertising Report subevent 0x02 and LE Extended
-    Advertising Report subevent 0x0D. Returns [] for anything else or for
-    truncated/malformed input; never raises.
+    Advertising Report subevent 0x0D.
+
+    Args:
+        event_payload: Complete HCI LE Meta event including the event code and
+            parameter length byte.
+        timestamp: Timestamp to attach to every parsed report.
+
+    Returns:
+        Parsed reports in packet order, or an empty list for anything else or
+        for truncated/malformed input. Never raises.
     """
     try:
-        if len(event_payload) < 2 or event_payload[0] != _HCI_EV_LE_META:
+        if (
+            len(event_payload) < _LE_META_HEADER_LEN
+            or event_payload[0] != _HCI_EV_LE_META
+        ):
             return []
         param_len = event_payload[1]
-        if len(event_payload) < 2 + param_len:
+        if len(event_payload) < _LE_META_HEADER_LEN + param_len:
             return []
-        params = event_payload[2 : 2 + param_len]
+        params = event_payload[_LE_META_HEADER_LEN : _LE_META_HEADER_LEN + param_len]
         if not params:
             return []
         subevent = params[0]
@@ -234,27 +315,31 @@ def parse_le_advertising_reports(
             return _parse_legacy_adv_reports(body, timestamp)
         if subevent == _LE_META_EXT_ADV_REPORT:
             return _parse_extended_adv_reports(body, timestamp)
-        return []
     except Exception:  # noqa: BLE001 - malformed input must never crash the loop
         return []
+    return []
 
 
 def _parse_legacy_adv_reports(body: bytes, timestamp: float) -> list[AdvReport]:
+    """Parse legacy LE Advertising Report entries."""
     if not body:
         return []
     reports: list[AdvReport] = []
     count = body[0]
     offset = 1
     for _ in range(count):
-        if offset + 10 > len(body):
+        if offset + _LEGACY_REPORT_BASE_LEN > len(body):
             break
         event_type = body[offset]
-        addr_le = body[offset + 2 : offset + 8]
-        data_len = body[offset + 8]
-        if offset + 10 + data_len > len(body):
+        addr_le = body[offset + _LEGACY_ADDR_OFFSET : offset + _LEGACY_ADDR_OFFSET + 6]
+        data_len = body[offset + _LEGACY_DATA_LEN_OFFSET]
+        if offset + _LEGACY_REPORT_BASE_LEN + data_len > len(body):
             break
-        raw = bytes(body[offset + 9 : offset + 9 + data_len])
-        rssi = struct.unpack_from("<b", body, offset + 9 + data_len)[0]
+        raw = bytes(
+            body[offset + _LEGACY_DATA_OFFSET : offset + _LEGACY_DATA_OFFSET + data_len]
+        )
+        rssi_offset = offset + _LEGACY_DATA_OFFSET + data_len
+        rssi = struct.unpack_from("<b", body, rssi_offset)[0]
         reports.append(
             AdvReport(
                 address=format_address(addr_le),
@@ -265,26 +350,29 @@ def _parse_legacy_adv_reports(body: bytes, timestamp: float) -> list[AdvReport]:
                 extended=False,
             )
         )
-        offset += 10 + data_len
+        offset += _LEGACY_REPORT_BASE_LEN + data_len
     return reports
 
 
 def _parse_extended_adv_reports(body: bytes, timestamp: float) -> list[AdvReport]:
+    """Parse LE Extended Advertising Report entries."""
     if not body:
         return []
     reports: list[AdvReport] = []
     count = body[0]
     offset = 1
     for _ in range(count):
-        if offset + 24 > len(body):
+        if offset + _EXT_REPORT_BASE_LEN > len(body):
             break
         event_type = struct.unpack_from("<H", body, offset)[0]
-        addr_le = body[offset + 3 : offset + 9]
-        rssi = struct.unpack_from("<b", body, offset + 13)[0]
-        data_len = body[offset + 23]
-        if offset + 24 + data_len > len(body):
+        addr_le = body[offset + _EXT_ADDR_OFFSET : offset + _EXT_ADDR_OFFSET + 6]
+        rssi = struct.unpack_from("<b", body, offset + _EXT_RSSI_OFFSET)[0]
+        data_len = body[offset + _EXT_DATA_LEN_OFFSET]
+        if offset + _EXT_REPORT_BASE_LEN + data_len > len(body):
             break
-        raw = bytes(body[offset + 24 : offset + 24 + data_len])
+        raw = bytes(
+            body[offset + _EXT_DATA_OFFSET : offset + _EXT_DATA_OFFSET + data_len]
+        )
         reports.append(
             AdvReport(
                 address=format_address(addr_le),
@@ -295,7 +383,7 @@ def _parse_extended_adv_reports(body: bytes, timestamp: float) -> list[AdvReport
                 extended=True,
             )
         )
-        offset += 24 + data_len
+        offset += _EXT_REPORT_BASE_LEN + data_len
     return reports
 
 
@@ -304,16 +392,25 @@ def parse_monitor_packet(
     *,
     timestamp: float = 0.0,
 ) -> list[AdvReport]:
-    """Parse one HCI monitor packet (6-byte header + HCI event payload)."""
+    """Parse one HCI monitor packet (6-byte header + HCI event payload).
+
+    Args:
+        packet: Complete monitor packet as read from the socket.
+        timestamp: Timestamp to attach to every parsed report.
+
+    Returns:
+        Parsed advertising reports, or an empty list for non-event, truncated
+        or malformed packets. Never raises.
+    """
     try:
-        if len(packet) < 6:
+        if len(packet) < _MONITOR_HEADER_LEN:
             return []
         opcode, _index, length = struct.unpack_from("<HHH", packet, 0)
         if opcode != _HCI_MONITOR_OP_EVENT:
             return []
-        if len(packet) < 6 + length:
+        if len(packet) < _MONITOR_HEADER_LEN + length:
             return []
-        payload = packet[6 : 6 + length]
+        payload = packet[_MONITOR_HEADER_LEN : _MONITOR_HEADER_LEN + length]
         return parse_le_advertising_reports(payload, timestamp=timestamp)
     except Exception:  # noqa: BLE001 - malformed input must never crash the loop
         return []
@@ -323,7 +420,15 @@ def filter_reports(
     reports: Iterable[AdvReport],
     addresses: Collection[str],
 ) -> list[AdvReport]:
-    """Return only reports whose address matches one of ``addresses``."""
+    """Return only reports whose address matches one of ``addresses``.
+
+    Args:
+        reports: Reports to filter.
+        addresses: Allowed Bluetooth addresses; matching is case-insensitive.
+
+    Returns:
+        Reports whose address is in ``addresses``, in input order.
+    """
     wanted = {address.upper() for address in addresses}
     return [report for report in reports if report.address in wanted]
 
@@ -337,7 +442,13 @@ class HciMonitor:
         on_report: Callable[[AdvReport], None],
         addresses: Collection[str] = (R5_ADDRESS,),
     ) -> None:
-        """Initialise the monitor."""
+        """Initialize the monitor.
+
+        Args:
+            hass: Home Assistant instance whose event loop reads the socket.
+            on_report: Callback invoked for each matching advertising report.
+            addresses: Bluetooth addresses to accept from parsed reports.
+        """
         self.hass = hass
         self._on_report = on_report
         self._addresses = {address.upper() for address in addresses}
@@ -383,10 +494,8 @@ class HciMonitor:
             os.set_blocking(fd, False)
             self.hass.loop.add_reader(fd, self._handle_readable)
         except Exception as err:  # noqa: BLE001 - fall back to callback path
-            try:
+            with contextlib.suppress(OSError):
                 os.close(fd)
-            except OSError:
-                pass
             self._mark_unavailable(err)
             return
         self._fd = fd
@@ -419,14 +528,14 @@ class HciMonitor:
         """Open and bind a read-only HCI monitor socket via libc.
 
         Python's socket module does not expose AF_BLUETOOTH/BTPROTO_HCI on all
-        builds, so use the same libc calls as tools/hci_mon.py. Kept as a
-        separate method so tests can substitute a pipe fd.
+        builds, so this calls libc directly. Kept as a separate method so tests
+        can substitute a pipe fd.
         """
         libc = ctypes.CDLL(None, use_errno=True)
         sock_fn = libc.socket
         bind_fn = libc.bind
         ctypes.set_errno(0)
-        fd = sock_fn(
+        fd: int = sock_fn(
             _AF_BLUETOOTH,
             _SOCK_RAW | _SOCK_NONBLOCK | _SOCK_CLOEXEC,
             _BTPROTO_HCI,
@@ -453,9 +562,9 @@ class HciMonitor:
         fd = self._fd
         if fd is None:
             return
-        for _ in range(256):
+        for _ in range(_MAX_PACKETS_PER_READ):
             try:
-                data = os.read(fd, 65536)
+                data = os.read(fd, _SOCKET_READ_SIZE)
             except BlockingIOError:
                 return
             except OSError as err:
@@ -469,11 +578,11 @@ class HciMonitor:
 
     def _process_packet(self, packet: bytes) -> None:
         """Parse one monitor packet and fan out matching reports."""
-        if len(packet) < 6:
+        if len(packet) < _MONITOR_HEADER_LEN:
             self._malformed += 1
             return
         _opcode, _index, length = struct.unpack_from("<HHH", packet, 0)
-        if 6 + length != len(packet):
+        if _MONITOR_HEADER_LEN + length != len(packet):
             self._malformed += 1
             return
         now = time.time()
@@ -491,14 +600,11 @@ class HciMonitor:
             return
         self._fd = None
         self._kernel_filter = False
-        try:
+        # The loop may already be closing during shutdown; cleanup is best effort.
+        with contextlib.suppress(Exception):
             self.hass.loop.remove_reader(fd)
-        except Exception:  # noqa: BLE001 - loop may already be shutting down
-            pass
-        try:
+        with contextlib.suppress(OSError):
             os.close(fd)
-        except OSError:
-            pass
 
     def stop(self) -> None:
         """Stop reading and release the socket (safe to call repeatedly)."""
@@ -507,7 +613,12 @@ class HciMonitor:
             self._status = "stopped"
 
     def diagnostics(self) -> dict[str, Any]:
-        """Return HCI monitor status and counters for diagnostics."""
+        """Return HCI monitor status and counters for diagnostics.
+
+        Returns:
+            Monitor status, configuration and counters, with the most recent
+            accepted report summarized or ``None``.
+        """
         last_report = None
         if self._last_report is not None:
             last_report = {

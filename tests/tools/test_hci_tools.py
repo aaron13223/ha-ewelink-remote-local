@@ -1,16 +1,20 @@
-"""Tests for the offline Phase 1 tooling: tools/hci_mon.py, tools/hci_analyze.py,
-tools/hci_to_fixtures.py. Uses only synthetic byte strings from packets.py."""
+"""Tests for the offline debugging tools.
+
+Covers tools/hci_mon.py, tools/hci_analyze.py, and tools/hci_to_fixtures.py,
+using only synthetic byte strings from packets.py.
+"""
+
 from __future__ import annotations
 
 import dataclasses
+from datetime import datetime
 import importlib.util
 import json
 import os
+from pathlib import Path
 import socket
 import struct
 import sys
-from datetime import datetime
-from pathlib import Path
 
 import pytest
 
@@ -28,16 +32,19 @@ def _load(name: str, path: Path):
     return mod
 
 
-packets = _load("r5_packets_test", ROOT / "tests" / "ewelink_remote_local" / "packets.py")
+packets = _load(
+    "r5_packets_test", ROOT / "tests" / "ewelink_remote_local" / "packets.py"
+)
 hci_mon = _load("hci_mon_test", ROOT / "tools" / "hci_mon.py")
 import hci_analyze  # noqa: E402
 import hci_to_fixtures  # noqa: E402
-from custom_components.ewelink_remote_local.decode import decode  # noqa: E402
 
+from custom_components.ewelink_remote_local.decode import decode  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Synthetic HCI monitor packet builders
 # ---------------------------------------------------------------------------
+
 
 def _addr_le(addr: str) -> bytes:
     return bytes.fromhex(addr.replace(":", ""))[::-1]
@@ -106,6 +113,7 @@ def ext_event(reports: list[bytes]) -> bytes:
 # hci_mon: command decoding
 # ---------------------------------------------------------------------------
 
+
 def test_decode_scan_parameters_command():
     prm = struct.pack("<BHHBB", 0, 0x0060, 0x0030, 1, 0)
     recs = hci_mon.parse_monitor_packet(monitor_cmd(0x200B, prm), 1000.5)
@@ -136,8 +144,10 @@ def test_decode_scan_enable_filter_dup():
 
 def test_decode_extended_scan_parameters():
     # scan_phys 0x05 = LE 1M (bit 0) + LE Coded (bit 2)
-    prm = bytes([0, 1, 0x05]) + struct.pack("<BHH", 0, 0x0060, 0x0030) + struct.pack(
-        "<BHH", 1, 0x0050, 0x0020
+    prm = (
+        bytes([0, 1, 0x05])
+        + struct.pack("<BHH", 0, 0x0060, 0x0030)
+        + struct.pack("<BHH", 1, 0x0050, 0x0020)
     )
     recs = hci_mon.parse_monitor_packet(monitor_cmd(0x2041, prm), 2.0)
     assert len(recs) == 1
@@ -168,9 +178,13 @@ def test_decode_extended_scan_enable():
 
 def test_unrelated_commands_are_ignored():
     # e.g. LE_Set_Advertising_Parameters / HCI Reset
-    prm = bytes([
-        0x03, 0x0C, 0x00,  # HCI Reset
-    ])
+    prm = bytes(
+        [
+            0x03,
+            0x0C,
+            0x00,  # HCI Reset
+        ]
+    )
     assert hci_mon.decode_command(0x0C03, prm) is None
     recs = hci_mon.parse_monitor_packet(monitor_cmd(0x0C03, prm), 1.0)
     assert recs == []
@@ -179,6 +193,7 @@ def test_unrelated_commands_are_ignored():
 # ---------------------------------------------------------------------------
 # hci_mon: advertising report parsing
 # ---------------------------------------------------------------------------
+
 
 def test_parse_legacy_adv_reports():
     raw = packets.make_r5_raw(count=42, button=3, action=1, rand=17)
@@ -305,7 +320,12 @@ def test_truncated_and_unknown_packets_never_raise():
     # truncated legacy report: claims 5 reports, no bytes
     assert hci_mon.parse_monitor_packet(monitor_le_event(0x02, b"\x05"), 1.0) == []
     # truncated ext report: claims 1 report, 10 bytes
-    assert hci_mon.parse_monitor_packet(monitor_le_event(0x0D, b"\x01" + b"\x00" * 10), 1.0) == []
+    assert (
+        hci_mon.parse_monitor_packet(
+            monitor_le_event(0x0D, b"\x01" + b"\x00" * 10), 1.0
+        )
+        == []
+    )
     # unrelated monitor opcode
     assert hci_mon.parse_monitor_packet(struct.pack("<HHH", 4, 0, 0), 1.0) == []
 
@@ -313,6 +333,7 @@ def test_truncated_and_unknown_packets_never_raise():
 # ---------------------------------------------------------------------------
 # hci_analyze: grouping, gaps, filter_dup, events
 # ---------------------------------------------------------------------------
+
 
 def _adv_record(ts, raw, *, addr="66:55:44:33:22:11", rssi=-60, kind="legacy"):
     return {
@@ -337,7 +358,13 @@ def test_group_presses_by_counter():
         _adv_record(100.05, raw_a2, rssi=-75),
         _adv_record(100.10, non_r5),
         _adv_record(105.00, raw_b),
-        {"type": "cmd", "ts": 99.0, "name": "LE_Set_Scan_Enable", "enable": 1, "filter_dup": 1},
+        {
+            "type": "cmd",
+            "ts": 99.0,
+            "name": "LE_Set_Scan_Enable",
+            "enable": 1,
+            "filter_dup": 1,
+        },
     ]
     presses = hci_analyze.group_presses(records)
     assert [p["count"] for p in presses] == [42, 43]
@@ -357,14 +384,22 @@ def test_group_presses_filters_addr_and_remote():
         _adv_record(1.0, raw, addr="66:55:44:33:22:11"),
         _adv_record(2.0, raw, addr="AA:BB:CC:DD:EE:FF"),
     ]
-    assert len(hci_analyze.group_presses(records, addr="66:55:44:33:22:11")[0]["copies"]) == 1
+    assert (
+        len(hci_analyze.group_presses(records, addr="66:55:44:33:22:11")[0]["copies"])
+        == 1
+    )
     assert hci_analyze.group_presses(records, remote_id="70369702") == []
     assert len(hci_analyze.group_presses(records, remote_id="DEADBEEF")) == 1
 
 
 def test_find_gaps_and_counter_wrap():
     def fake(count, first_ts):
-        return {"remote_id": "70369702", "count": count, "first_ts": first_ts, "last_ts": first_ts}
+        return {
+            "remote_id": "70369702",
+            "count": count,
+            "first_ts": first_ts,
+            "last_ts": first_ts,
+        }
 
     presses = [fake(c, float(i)) for i, c in enumerate([123, 126, 128, 159])]
     gaps = hci_analyze.find_gaps(presses)
@@ -386,9 +421,27 @@ def test_find_gaps_and_counter_wrap():
 
 def test_filter_dup_values_from_scan_commands():
     records = [
-        {"type": "cmd", "ts": 1.0, "name": "LE_Set_Scan_Enable", "enable": 1, "filter_dup": 1},
-        {"type": "cmd", "ts": 2.0, "name": "LE_Set_Scan_Enable", "enable": 1, "filter_dup": 0},
-        {"type": "cmd", "ts": 3.0, "name": "LE_Set_Extended_Scan_Enable", "enable": 1, "filter_dup": 1},
+        {
+            "type": "cmd",
+            "ts": 1.0,
+            "name": "LE_Set_Scan_Enable",
+            "enable": 1,
+            "filter_dup": 1,
+        },
+        {
+            "type": "cmd",
+            "ts": 2.0,
+            "name": "LE_Set_Scan_Enable",
+            "enable": 1,
+            "filter_dup": 0,
+        },
+        {
+            "type": "cmd",
+            "ts": 3.0,
+            "name": "LE_Set_Extended_Scan_Enable",
+            "enable": 1,
+            "filter_dup": 1,
+        },
         {"type": "cmd", "ts": 4.0, "name": "LE_Set_Scan_Parameters", "mode": "passive"},
         {"type": "adv", "ts": 5.0, "data": ""},
     ]
@@ -404,7 +457,13 @@ def test_analyze_with_events_latency_and_unmatched():
         _adv_record(100.10, raw10),
         _adv_record(100.20, raw10),
         _adv_record(110.00, raw12),
-        {"type": "cmd", "ts": 99.0, "name": "LE_Set_Scan_Enable", "enable": 1, "filter_dup": 1},
+        {
+            "type": "cmd",
+            "ts": 99.0,
+            "name": "LE_Set_Scan_Enable",
+            "enable": 1,
+            "filter_dup": 1,
+        },
     ]
     events = [
         {"ts": 100.45, "count": 10, "remote_id": "70369702", "button": 1, "action": 0},
@@ -467,12 +526,13 @@ def test_load_jsonl_lines_skips_garbage():
 # hci_to_fixtures
 # ---------------------------------------------------------------------------
 
+
 def _make_press(count=42, button=3, action=1, *, n_copies=2, ts=100.0):
-    raw = packets.make_r5_raw(count=count, button=button, action=action, rand=17)
     recs = [
-        _adv_record(ts + i * 0.05, packets.make_r5_raw(
-            count=count, button=button, action=action, rand=17 + i
-        ))
+        _adv_record(
+            ts + i * 0.05,
+            packets.make_r5_raw(count=count, button=button, action=action, rand=17 + i),
+        )
         for i in range(n_copies)
     ]
     return hci_analyze.group_presses(recs)[0]
@@ -518,16 +578,20 @@ def test_append_fixtures_to_target_and_refuse_real(tmp_path):
 
     out = tmp_path / "fixtures_out.json"
     # start with an existing entry
-    existing = [{
-        "name": "existing",
-        "source": "synthetic",
-        "raw_hex": "02",
-        "expected": None,
-    }]
+    existing = [
+        {
+            "name": "existing",
+            "source": "synthetic",
+            "raw_hex": "02",
+            "expected": None,
+        }
+    ]
     out.write_text(json.dumps(existing), encoding="utf-8")
     combined = hci_to_fixtures.append_fixtures(out, [entry42, entry43])
     assert [e["name"] for e in combined] == [
-        "existing", entry42["name"], entry43["name"]
+        "existing",
+        entry42["name"],
+        entry43["name"],
     ]
     loaded = json.loads(out.read_text(encoding="utf-8"))
     assert loaded == combined
@@ -563,9 +627,7 @@ def test_cli_end_to_end_convert(tmp_path):
     assert data[0]["expected"] == dataclasses.asdict(decode(raw1))
 
     # selecting a missing count fails without touching the output
-    rc = hci_to_fixtures.main(
-        [str(capture), "--out", str(out), "--count", "99"]
-    )
+    rc = hci_to_fixtures.main([str(capture), "--out", str(out), "--count", "99"])
     assert rc == 1
     assert len(json.loads(out.read_text(encoding="utf-8"))) == 1
 
@@ -573,6 +635,7 @@ def test_cli_end_to_end_convert(tmp_path):
 # ---------------------------------------------------------------------------
 # hci_mon: classic BPF kernel filter
 # ---------------------------------------------------------------------------
+
 
 def _run_script_filter(program, packets: list[bytes]) -> list[bytes]:
     """Attach a BPF program to a real AF_UNIX datagram socket and send packets."""
@@ -586,7 +649,7 @@ def _run_script_filter(program, packets: list[bytes]) -> list[bytes]:
         while True:
             try:
                 received.append(recv_sock.recv(65536))
-            except socket.timeout:
+            except TimeoutError:
                 break
         return received
     finally:

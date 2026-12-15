@@ -1,4 +1,5 @@
 """Config flow for the eWeLink BLE Remote (local) integration."""
+
 from __future__ import annotations
 
 import asyncio
@@ -6,8 +7,6 @@ import logging
 import string
 import time
 from typing import Any, override
-
-import probatio
 
 from homeassistant.components.bluetooth import (
     BluetoothCallbackMatcher,
@@ -17,10 +16,12 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_NAME
+import probatio
 
 from .const import (
     CONF_MODEL,
     CONF_REMOTE_ID,
+    DEFAULT_MODEL,
     DOMAIN,
     PAIRING_TIMEOUT,
     R5_ADDRESS,
@@ -31,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _is_valid_remote_id(value: str) -> bool:
-    """Return True if value looks like an 8 character lowercase hex remote ID."""
+    """Return True if value is an 8 character hexadecimal remote ID."""
     return len(value) == 8 and all(char in string.hexdigits for char in value)
 
 
@@ -51,29 +52,43 @@ class EWeLinkRemoteLocalConfigFlow(ConfigFlow, domain=DOMAIN):
     @property
     def _default_name(self) -> str:
         """Return the default entry name."""
-        return f"R5 {self._remote_id}"
+        return f"{DEFAULT_MODEL} {self._remote_id}"
 
     def _description_placeholders(self) -> dict[str, str]:
         """Return placeholders for form and progress descriptions."""
         return {
             "name": self._default_name,
             "remote_id": self._remote_id or "",
-            "model": self._model or "R5",
+            "model": self._model or DEFAULT_MODEL,
         }
 
     def _name_schema(self, default: str) -> probatio.Schema:
-        """Return a naming form schema."""
+        """Return a naming form schema.
+
+        Args:
+            default: Prefilled value for the name field.
+
+        Returns:
+            Schema with a single required name field.
+        """
         return probatio.Schema({probatio.Required(CONF_NAME, default=default): str})
 
     def _async_create_entry_from_name(self, name: str | None) -> ConfigFlowResult:
-        """Create the config entry with a user chosen name."""
+        """Create the config entry with a user chosen name.
+
+        Args:
+            name: User supplied name; falls back to the default name when empty.
+
+        Returns:
+            The created config entry result.
+        """
         assert self._remote_id is not None
         title = (name or "").strip() or self._default_name
         return self.async_create_entry(
             title=title,
             data={
                 CONF_REMOTE_ID: self._remote_id,
-                CONF_MODEL: self._model or "R5",
+                CONF_MODEL: self._model or DEFAULT_MODEL,
             },
         )
 
@@ -105,7 +120,7 @@ class EWeLinkRemoteLocalConfigFlow(ConfigFlow, domain=DOMAIN):
 
         model = data.get(CONF_MODEL)
         if not isinstance(model, str) or not model:
-            model = "R5"
+            model = DEFAULT_MODEL
 
         await self.async_set_unique_id(remote_id)
         self._abort_if_unique_id_configured()
@@ -139,9 +154,7 @@ class EWeLinkRemoteLocalConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry.unique_id
         }
 
-    def _is_fresh_unknown_press(
-        self, service_info: BluetoothServiceInfoBleak
-    ) -> bool:
+    def _is_fresh_unknown_press(self, service_info: BluetoothServiceInfoBleak) -> bool:
         """Return True for a fresh, decodable press from an unconfigured remote."""
         # Reject advertisements replayed from Bluetooth history. They carry the
         # monotonic timestamp of when they were first received; only packets
@@ -246,6 +259,6 @@ class EWeLinkRemoteLocalConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "name": entry.title,
                 "remote_id": entry.data.get(CONF_REMOTE_ID, ""),
-                "model": entry.data.get(CONF_MODEL, "R5"),
+                "model": entry.data.get(CONF_MODEL, DEFAULT_MODEL),
             },
         )
